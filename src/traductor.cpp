@@ -4,6 +4,16 @@
 #include "tabla_registros.hpp"
 #include <sstream>
 
+// El texto del literal no se copia a la salida: el ensamblador AArch64 leeria "010" como octal.
+// Se emite su valor, en hexadecimal cuando el programa de origen lo escribio asi.
+static OperandoAArch64 crearInmediatoDestino(const Operando& inmediatoOrigen) {
+    bool origenEsHexadecimal = inmediatoOrigen.valor.find_first_of("xX") != std::string::npos;
+    if (origenEsHexadecimal) {
+        return OperandoAArch64::crearInmediatoHexadecimal(inmediatoOrigen.valorNumerico);
+    }
+    return OperandoAArch64::crearInmediato(inmediatoOrigen.valorNumerico);
+}
+
 static InstruccionAArch64 traducirEtiqueta(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Etiqueta, instruccion.numeroLinea);
     instruccionDestino.etiqueta = instruccion.etiqueta;
@@ -157,7 +167,7 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
         mapeoSalida.reglaId = "MOV_REG_REG";
         mapeoSalida.explicacionCorta = "Copia directa de 64 bits entre registros.";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "MOV_REG_IMM";
         mapeoSalida.explicacionCorta = "Carga de constante inmediata en registro de 64 bits.";
@@ -188,7 +198,7 @@ static InstruccionAArch64 traducirSuma(const Instruccion& instruccion, MapeoTrad
         mapeoSalida.reglaId = "ARITH_ADD_REG";
         mapeoSalida.explicacionCorta = "x86-64 usa destino destructivo de 2 operandos; AArch64 requiere tres operandos explicitos (destino, fuente1, fuente2).";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "ARITH_ADD_IMM";
         mapeoSalida.explicacionCorta = "Suma inmediata con tres operandos explicitos en AArch64.";
@@ -218,7 +228,7 @@ static InstruccionAArch64 traducirResta(const Instruccion& instruccion, MapeoTra
         mapeoSalida.reglaId = "ARITH_SUB_REG";
         mapeoSalida.explicacionCorta = "Resta de registros con tres operandos explicitos en AArch64 (destino = fuente1 - fuente2).";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "ARITH_SUB_IMM";
         mapeoSalida.explicacionCorta = "Resta de constante inmediata con tres operandos explicitos en AArch64.";
@@ -248,7 +258,7 @@ static InstruccionAArch64 traducirAnd(const Instruccion& instruccion, MapeoTradu
         mapeoSalida.reglaId = "LOGIC_AND_REG";
         mapeoSalida.explicacionCorta = "Operacion logica AND bit a bit con tres operandos explicitos en AArch64.";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "LOGIC_AND_IMM";
         mapeoSalida.explicacionCorta = "Operacion logica AND bit a bit con constante inmediata en AArch64.";
@@ -278,7 +288,7 @@ static InstruccionAArch64 traducirOr(const Instruccion& instruccion, MapeoTraduc
         mapeoSalida.reglaId = "LOGIC_OR_REG";
         mapeoSalida.explicacionCorta = "Operacion logica OR inclusiva bit a bit; en AArch64 el mnemonico es 'orr' con tres operandos explicitos.";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "LOGIC_OR_IMM";
         mapeoSalida.explicacionCorta = "Operacion logica OR inclusiva con constante inmediata; en AArch64 el mnemonico es 'orr'.";
@@ -308,7 +318,7 @@ static InstruccionAArch64 traducirXor(const Instruccion& instruccion, MapeoTradu
         mapeoSalida.reglaId = "LOGIC_XOR_REG";
         mapeoSalida.explicacionCorta = "Operacion logica XOR (OR exclusiva); en AArch64 el mnemonico es 'eor' con tres operandos explicitos.";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "LOGIC_XOR_IMM";
         mapeoSalida.explicacionCorta = "Operacion logica XOR con constante inmediata; en AArch64 el mnemonico es 'eor'.";
@@ -337,7 +347,7 @@ static InstruccionAArch64 traducirComparacion(const Instruccion& instruccion, Ma
         mapeoSalida.reglaId = "COND_CMP_REG";
         mapeoSalida.explicacionCorta = "Comparacion entre registros de 64 bits; en AArch64 es un alias de 'subs xzr, xD, xS' que actualiza flags NZCV.";
     } else {
-        instruccionDestino.agregarOperando(OperandoAArch64::crearInmediato(operandoFuente.valor, operandoFuente.valorNumerico));
+        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
         mapeoSalida.reglaId = "COND_CMP_IMM";
         mapeoSalida.explicacionCorta = "Comparacion de registro con constante inmediata; en AArch64 actualiza flags NZCV descartando el resultado.";

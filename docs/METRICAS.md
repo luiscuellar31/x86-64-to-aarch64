@@ -101,7 +101,6 @@ La suite del traductor comprueba también 28 entradas rechazadas fuera de estos 
 | Flags de aritmética y lógica | `add`, `sub`, `and`, `or` y `xor` no actualizan NZCV en la salida. El validador aún no controla las dependencias de flags de todos los saltos; la [política de flags](POLITICA_FLAGS.md) detalla la restricción. |
 | Diseño, balance y alineación de pila | `push`/`pop` usan bloques de 16 bytes frente a 8 en x86-64. No se validan globalmente la equivalencia de direcciones, la reserva, el balance ni la alineación. Los programas deben respetar las restricciones del [alcance ABI](ALCANCE_ABI.md). |
 | Codificación de inmediatos y desplazamientos | El núcleo todavía acepta algunos valores que no pueden ensamblarse con la regla emitida, como `add rax, 5000`, `and rax, 0` o `mov rax, [rbp - 257]`. El control de ensamblado detecta el problema si aparece en sus casos; la aceptación de otro programa no garantiza su codificación. |
-| Texto de literales | La emisión conserva el literal original; aún falta comprobar en general que su interpretación en el ensamblador destino coincida con el valor del AST. |
 | ABI pública y argumentos en pila | El mapeo de registros es una convención interna. No adapta interfaces públicas ni argumentos en pila; el experimento funcional adapta únicamente dos argumentos mediante un wrapper de pruebas. |
 
 Los resultados funcionales acreditan los programas y entradas del experimento. Los controles pendientes de flags, pila y codificación deben resolverse o delimitarse antes de presentar garantías más amplias.

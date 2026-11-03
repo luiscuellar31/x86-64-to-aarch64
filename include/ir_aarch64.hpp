@@ -89,7 +89,8 @@ struct OperandoAArch64 {
 
     static OperandoAArch64 crearRegistro(const std::string& nombreRegistro);
     static OperandoAArch64 crearInmediato(int64_t valorNum);
-    static OperandoAArch64 crearInmediato(const std::string& valorTexto, int64_t valorNum);
+    // Igual que crearInmediato, pero el texto emitido usa notacion hexadecimal (ej. #0x1f, #-0x10)
+    static OperandoAArch64 crearInmediatoHexadecimal(int64_t valorNum);
     static OperandoAArch64 crearEtiqueta(const std::string& nombreEtiqueta);
     static OperandoAArch64 crearMemoria(const std::string& registroBase, int64_t desplazamiento = 0, ModoIndexadoAArch64 modo = ModoIndexadoAArch64::Offset);
     static OperandoAArch64 crearMemoria(const OperandoMemoriaAArch64& opMemoria);

@@ -101,6 +101,37 @@ void probarTraduccionInmediatos() {
         "    ret\n");
 }
 
+void probarInmediatosEmitidosPorValor() {
+    std::cout << "[Test] Probando que los inmediatos se emiten desde su valor numerico...\n";
+
+    // Un cero inicial no debe convertirse en octal para el ensamblador AArch64.
+    std::string codigo =
+        "mov rax, 010\n"
+        "add rax, 08\n"
+        "mov rbx, +5\n"
+        "mov rcx, 0X1F\n"
+        "mov rdx, -0x10\n"
+        "mov rsi, 0x0010\n"
+        "mov rdi, -0x8000000000000000\n"
+        "mov r8, -9223372036854775808\n"
+        "ret\n";
+
+    ResultadoTraduccion resultado = Traductor::traducir(codigo);
+    assert(resultado.esExitoso());
+    assert(resultado.codigoGenerado ==
+        "    mov x0, #10\n"
+        "    add x0, x0, #8\n"
+        "    mov x19, #5\n"
+        "    mov x4, #0x1f\n"
+        "    mov x3, #-0x10\n"
+        "    mov x2, #0x10\n"
+        "    mov x1, #-0x8000000000000000\n"
+        "    mov x5, #-9223372036854775808\n"
+        "    ret\n");
+    assert(resultado.mapeos[0].codigoOrigen == "mov rax, 010");
+    assert(resultado.mapeos[0].codigoDestino == "mov x0, #10");
+}
+
 void probarTraduccionAritmetica() {
     std::cout << "[Test] Probando traduccion de operaciones aritmeticas (add, sub)...\n";
 
@@ -619,6 +650,7 @@ int main() {
     probarTraduccionMovimiento();
     probarMapeoDeTodosLosRegistros();
     probarTraduccionInmediatos();
+    probarInmediatosEmitidosPorValor();
     probarTraduccionAritmetica();
     probarTraduccionLogica();
     probarTraduccionComparacionYSaltos();

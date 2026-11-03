@@ -50,6 +50,7 @@ bucle: add rax, 1
 - **Enteros hexadecimales:** Prefijo `0x` o `0X` seguido de dígitos hexadecimales (`0x1F`, `0x20`).
 - Tamaño admitido inicialmente: valores enteros con signo que caben en 64 bits (`int64_t`).
 - El signo debe estar unido al literal. Los decimales con ceros iniciales siguen siendo decimales (`010` representa 10 en el AST); no se interpreta notación octal.
+- La salida AArch64 se escribe a partir del valor, no del texto original: `010` se emite como `#10` y `+5` como `#5`. Un literal hexadecimal se emite en hexadecimal (`0X1F` como `#0x1f`).
 - Los literales incompletos o fuera de rango se rechazan; nunca se sustituyen por cero. La codificación de estos valores en instrucciones AArch64 todavía requiere consolidación.
 
 ---

@@ -1,4 +1,5 @@
 #include "ir_aarch64.hpp"
+#include <sstream>
 
 std::string codigoOperacionAArch64ATexto(CodigoOperacionAArch64 codigo) {
     switch (codigo) {
@@ -104,8 +105,18 @@ OperandoAArch64 OperandoAArch64::crearInmediato(int64_t valorNum) {
     return OperandoAArch64(TipoOperandoAArch64::Inmediato, std::to_string(valorNum), valorNum);
 }
 
-OperandoAArch64 OperandoAArch64::crearInmediato(const std::string& valorTexto, int64_t valorNum) {
-    return OperandoAArch64(TipoOperandoAArch64::Inmediato, valorTexto, valorNum);
+OperandoAArch64 OperandoAArch64::crearInmediatoHexadecimal(int64_t valorNum) {
+    // La magnitud se calcula sin signo para que el minimo de int64_t no desborde al negarlo.
+    uint64_t magnitud = static_cast<uint64_t>(valorNum);
+    std::string signo = "";
+    if (valorNum < 0) {
+        magnitud = 0 - magnitud;
+        signo = "-";
+    }
+
+    std::stringstream textoHexadecimal;
+    textoHexadecimal << signo << "0x" << std::hex << magnitud;
+    return OperandoAArch64(TipoOperandoAArch64::Inmediato, textoHexadecimal.str(), valorNum);
 }
 
 OperandoAArch64 OperandoAArch64::crearEtiqueta(const std::string& nombreEtiqueta) {
@@ -126,9 +137,6 @@ std::string OperandoAArch64::emitirTexto() const {
         return memoria.emitirTexto();
     }
     if (tipo == TipoOperandoAArch64::Inmediato) {
-        if (!valor.empty() && valor[0] == '#') {
-            return valor;
-        }
         return "#" + valor;
     }
     return valor;
