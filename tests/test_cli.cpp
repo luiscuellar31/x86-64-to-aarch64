@@ -235,6 +235,16 @@ static void probarArchivoSalida(const std::string& rutaEntrada, const std::strin
     archivoSalida.close();
 }
 
+static void probarSalidaNoEscribible(const std::string& rutaEntrada) {
+    OpcionesCLI opciones;
+    opciones.archivoEntrada = rutaEntrada;
+    opciones.archivoSalida = "carpeta_inexistente_12345/salida.s";
+    std::stringstream flujoSalida, flujoError;
+    assert(AnalizadorCLI::ejecutar(opciones, flujoSalida, flujoError) == 1);
+    assert(flujoSalida.str().empty());
+    assert(flujoError.str().find("no se pudo crear o escribir") != std::string::npos);
+}
+
 static void probarRechazoSinSobrescribir(const std::string& rutaEntrada, const std::string& rutaSalida) {
     std::ofstream archivoEntrada(rutaEntrada);
     archivoEntrada << "; cabecera\n\nadd rax,,5\n";
@@ -347,6 +357,7 @@ void probarEjecucionCLI() {
     probarExplicacionesCLI(rutaEntrada);
     probarVolcadoIR(rutaEntrada);
     probarArchivoSalida(rutaEntrada, rutaSalida);
+    probarSalidaNoEscribible(rutaEntrada);
     probarRechazoSinSobrescribir(rutaEntrada, rutaSalida);
     probarEtiquetaDuplicadaSinSobrescribir(rutaEntrada, rutaSalida);
     probarCorpusInvalidoSinSobrescribir(rutaSalida);

@@ -471,6 +471,46 @@ void probarSubregistrosEnLasFormasSoportadas() {
     }
 }
 
+void probarOperandosQueNoSonDatos() {
+    std::cout << "[Test] Probando rechazo de etiquetas usadas como operando de datos (E014)...\n";
+
+    const std::vector<std::string> casos = {
+        "push fin", "pop fin", "mov rax, fin", "mov fin, rax",
+        "add fin, 1", "add rax, fin", "cmp rax, fin"
+    };
+    for (const auto& texto : casos) {
+        Instruccion instruccion = AnalizadorSintactico::analizarTexto(texto, 3);
+        assert(!instruccion.errorSintactico.has_value());
+        GestorDiagnosticos gestor;
+        assert(!Validador::validarInstruccion(instruccion, gestor));
+        assert(gestor.obtenerTodos()[0].codigo == CodigosDiagnostico::kFormaOperandoNoSoportada);
+        assert(gestor.obtenerTodos()[0].numeroLinea == 3);
+    }
+}
+
+void probarExcesoDeOperandosEnMov() {
+    std::cout << "[Test] Probando rechazo de mov con tres operandos (E022)...\n";
+
+    GestorDiagnosticos gestor;
+    Instruccion instruccion = AnalizadorSintactico::analizarTexto("mov rax, rbx, rcx", 4);
+    assert(!Validador::validarInstruccion(instruccion, gestor));
+    assert(gestor.obtenerTodos()[0].codigo == CodigosDiagnostico::kExcesoOperandos);
+    assert(gestor.obtenerTodos()[0].numeroLinea == 4);
+}
+
+void probarBaseDeMemoriaQueNoEsRegistro() {
+    std::cout << "[Test] Probando rechazo de bases de memoria que no son registros (E021)...\n";
+
+    for (const auto& texto : {"mov rax, [foo - 8]", "mov [foo], rax"}) {
+        Instruccion instruccion = AnalizadorSintactico::analizarTexto(texto, 6);
+        assert(!instruccion.errorSintactico.has_value());
+        GestorDiagnosticos gestor;
+        assert(!Validador::validarInstruccion(instruccion, gestor));
+        assert(gestor.obtenerTodos()[0].codigo == CodigosDiagnostico::kRegistroNoSoportado64Bit);
+        assert(gestor.obtenerTodos()[0].numeroLinea == 6);
+    }
+}
+
 int main() {
     std::cout << "=== Pruebas Gate del Validador Semantico ===\n";
     probarCasosValidos();
@@ -489,6 +529,9 @@ int main() {
     probarFormasPermitidasConRsp();
     probarEtiquetasUnicasYOrdenDeDiagnosticos();
     probarSubregistrosEnLasFormasSoportadas();
+    probarOperandosQueNoSonDatos();
+    probarExcesoDeOperandosEnMov();
+    probarBaseDeMemoriaQueNoEsRegistro();
     std::cout << "Todas las condiciones Gate del validador pasaron con exito.\n";
     return 0;
 }
