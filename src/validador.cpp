@@ -356,6 +356,11 @@ bool Validador::validarPrograma(const std::vector<Instruccion>& instrucciones, G
     std::unordered_set<std::string> etiquetasRevisadas;
     for (const auto& instruccion : instrucciones) {
         if (instruccion.tieneEtiqueta()) {
+            if (esNombreReservadoAArch64(instruccion.etiqueta)) {
+                gestor.agregarError(CodigosDiagnostico::kEtiquetaReservada, instruccion.numeroLinea,
+                                    "etiqueta '" + instruccion.etiqueta + "' coincide con un nombre de registro AArch64");
+                todoValido = false;
+            }
             if (etiquetasRevisadas.find(instruccion.etiqueta) != etiquetasRevisadas.end()) {
                 gestor.agregarError(CodigosDiagnostico::kEtiquetaDuplicada, instruccion.numeroLinea,
                                     "etiqueta '" + instruccion.etiqueta + "' definida mas de una vez");

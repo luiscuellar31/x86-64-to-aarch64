@@ -36,4 +36,13 @@ std::string normalizarNombreRegistro(const std::string& nombre);
  */
 std::string obtenerEquivalenteAArch64(const std::string& registroX86);
 
+/**
+ * @brief Indica si el ensamblador AArch64 interpreta el nombre como un registro.
+ *
+ * Una etiqueta con ese nombre no puede emitirse: "b x0" se leeria como un salto
+ * a un registro y no a la etiqueta.
+ * @param nombre Nombre a consultar (insensible a mayusculas).
+ */
+bool esNombreReservadoAArch64(const std::string& nombre);
+
 #endif // TABLA_REGISTROS_HPP

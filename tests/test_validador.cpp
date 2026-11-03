@@ -511,6 +511,27 @@ void probarBaseDeMemoriaQueNoEsRegistro() {
     }
 }
 
+void probarEtiquetasConNombreDeRegistroAArch64() {
+    std::cout << "[Test] Probando rechazo de etiquetas con nombre de registro AArch64 (E042)...\n";
+
+    for (const auto& nombre : {"x0", "X0", "x31", "w30", "lr", "LR", "fp", "xzr", "v0", "q31", "b5", "nzcv"}) {
+        for (const auto& definicion : {std::string(nombre) + ":\nret\n", std::string(nombre) + ": ret\n"}) {
+            ResultadoTraduccion resultado = Traductor::traducir("jmp " + std::string(nombre) + "\n" + definicion);
+            assert(!resultado.esExitoso());
+            assert(resultado.diagnosticos.size() == 1);
+            assert(resultado.diagnosticos[0].codigo == CodigosDiagnostico::kEtiquetaReservada);
+            assert(resultado.diagnosticos[0].numeroLinea == 2);
+            assert(resultado.codigoGenerado.empty());
+        }
+    }
+
+    // Nombres parecidos que el ensamblador si acepta como etiqueta.
+    for (const auto& nombre : {"x32", "x01", "x", "ip0", "z0", "registro_x0"}) {
+        ResultadoTraduccion resultado = Traductor::traducir("jmp " + std::string(nombre) + "\n" + nombre + ": ret\n");
+        assert(resultado.esExitoso());
+    }
+}
+
 int main() {
     std::cout << "=== Pruebas Gate del Validador Semantico ===\n";
     probarCasosValidos();
@@ -529,6 +550,7 @@ int main() {
     probarFormasPermitidasConRsp();
     probarEtiquetasUnicasYOrdenDeDiagnosticos();
     probarSubregistrosEnLasFormasSoportadas();
+    probarEtiquetasConNombreDeRegistroAArch64();
     probarOperandosQueNoSonDatos();
     probarExcesoDeOperandosEnMov();
     probarBaseDeMemoriaQueNoEsRegistro();

@@ -45,6 +45,31 @@ static const std::unordered_set<std::string> kSubregistros = {
     "r8b", "r9b", "r10b", "r11b", "r12b", "r13b", "r14b", "r15b"
 };
 
+// Conjunto comprobado con el ensamblador de Clang para aarch64: los nombres que rechaza como etiqueta.
+static std::unordered_set<std::string> construirNombresReservadosAArch64() {
+    std::unordered_set<std::string> nombres = {
+        "sp", "wsp", "xzr", "wzr", "lr", "fp", "nzcv", "fpcr", "fpsr", "ffr", "vg", "zt0"
+    };
+
+    // Familias numeradas del 0 al 31: generales (x, w) y vectoriales (b, h, s, d, q, v).
+    const std::string familiasNumeradas = "xwbhsdqv";
+    for (char familia : familiasNumeradas) {
+        for (int numero = 0; numero <= 31; numero++) {
+            std::string nombre(1, familia);
+            nombre += std::to_string(numero);
+            nombres.insert(nombre);
+        }
+    }
+    return nombres;
+}
+
+static const std::unordered_set<std::string> kNombresReservadosAArch64 = construirNombresReservadosAArch64();
+
+bool esNombreReservadoAArch64(const std::string& nombre) {
+    std::string nombreNormalizado = aMinusculasInterno(nombre);
+    return kNombresReservadosAArch64.find(nombreNormalizado) != kNombresReservadosAArch64.end();
+}
+
 bool esRegistroX86(const std::string& nombre) {
     std::string nombreNormalizado = aMinusculasInterno(nombre);
     return kMapeoRegistros.find(nombreNormalizado) != kMapeoRegistros.end();

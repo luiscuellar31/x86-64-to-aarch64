@@ -33,6 +33,7 @@ mov rax, 10    ; Comentario al final de instrucción
 - Las etiquetas van seguidas de dos puntos (`:`).
 - Cada nombre debe definirse una sola vez en el programa. Las definiciones repetidas, incluidas las que preceden a una instrucción, se rechazan con `E041`. Se permiten referencias a etiquetas definidas más adelante.
 - Los nombres de registros se reservan para operandos y no se admiten como etiquetas.
+- Tampoco se admiten los nombres que el ensamblador AArch64 interpreta como registro, porque un salto a esa etiqueta no podría ensamblarse. Se rechazan con `E042`, sin distinguir mayúsculas: `x0`–`x31`, `w0`–`w31`, las familias vectoriales `b`, `h`, `s`, `d`, `q` y `v` del 0 al 31, y `sp`, `wsp`, `xzr`, `wzr`, `lr`, `fp`, `nzcv`, `fpcr`, `fpsr`, `ffr`, `vg` y `zt0`.
 - Pueden presentarse en su propia línea o precediendo a una instrucción:
 
 ```asm

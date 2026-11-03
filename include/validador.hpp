@@ -14,6 +14,7 @@
  * - Verificar registros y accesos a memoria local de 64 bits con base rbp/rsp.
  * - Rechazar usos de rsp que las reglas de emisión actuales no representan.
  * - Comprobar que las etiquetas referenciadas existan y no se definan más de una vez.
+ * - Rechazar etiquetas cuyo nombre el ensamblador AArch64 leería como un registro.
  * - Reportar diagnósticos estructurados con códigos y números de línea.
  */
 class Validador {
