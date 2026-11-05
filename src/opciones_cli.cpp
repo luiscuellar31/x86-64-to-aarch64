@@ -1,5 +1,6 @@
 #include "opciones_cli.hpp"
 #include "traductor.hpp"
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -113,6 +114,13 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
         return 0;
     }
 
+    // Un directorio se abre sin error pero no entrega contenido: se traduciria como un programa vacio.
+    std::error_code errorDeConsulta;
+    if (std::filesystem::is_directory(opciones.archivoEntrada, errorDeConsulta)) {
+        error << "Error: la entrada \"" << opciones.archivoEntrada << "\" es un directorio, no un archivo.\n";
+        return 1;
+    }
+
     // Lectura del archivo de entrada
     std::ifstream archivoEntrada(opciones.archivoEntrada);
     if (!archivoEntrada.is_open()) {
@@ -122,6 +130,10 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
 
     std::stringstream flujoEntrada;
     flujoEntrada << archivoEntrada.rdbuf();
+    if (archivoEntrada.bad()) {
+        error << "Error: fallo la lectura del archivo de entrada \"" << opciones.archivoEntrada << "\".\n";
+        return 1;
+    }
     std::string codigoFuente = flujoEntrada.str();
 
     ResultadoTraduccion resultado = Traductor::traducir(codigoFuente);

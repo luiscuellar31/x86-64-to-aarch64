@@ -180,6 +180,15 @@ static void probarArchivoInexistente() {
     assert(flujoError.str().find("no se pudo abrir") != std::string::npos);
 }
 
+static void probarDirectorioComoEntrada() {
+    OpcionesCLI opciones;
+    opciones.archivoEntrada = ".";
+    std::stringstream flujoSalida, flujoError;
+    assert(AnalizadorCLI::ejecutar(opciones, flujoSalida, flujoError) == 1);
+    assert(flujoSalida.str().empty());
+    assert(flujoError.str().find("es un directorio") != std::string::npos);
+}
+
 static void probarTraduccionPorConsola(const std::string& rutaEntrada) {
     OpcionesCLI opciones;
     opciones.archivoEntrada = rutaEntrada;
@@ -342,6 +351,7 @@ void probarEjecucionCLI() {
     probarEjecucionVersion();
     probarEjecucionDemostracion();
     probarArchivoInexistente();
+    probarDirectorioComoEntrada();
 
     std::string rutaEntrada = "temp_cli_prueba_in.s";
     std::string rutaSalida = "temp_cli_prueba_out.s";
