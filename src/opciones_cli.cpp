@@ -172,6 +172,10 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
         }
         archivoSalida << resultado.codigoGenerado;
         archivoSalida.close();
+        if (archivoSalida.fail()) {
+            error << "Error: no se pudo completar la escritura del archivo de salida \"" << opciones.archivoSalida << "\".\n";
+            return 1;
+        }
         salida << "Traduccion completada con exito. Archivo de salida generado: " << opciones.archivoSalida << "\n";
     } else {
         if (opciones.volcarIR || opciones.explicar) {
