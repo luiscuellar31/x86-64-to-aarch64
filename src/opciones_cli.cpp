@@ -121,6 +121,13 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
         return 1;
     }
 
+    // Escribir la salida sobre la propia entrada destruiria el programa de origen.
+    if (!opciones.archivoSalida.empty() &&
+        std::filesystem::equivalent(opciones.archivoEntrada, opciones.archivoSalida, errorDeConsulta)) {
+        error << "Error: el archivo de salida \"" << opciones.archivoSalida << "\" es el mismo archivo de entrada.\n";
+        return 1;
+    }
+
     // Lectura del archivo de entrada
     std::ifstream archivoEntrada(opciones.archivoEntrada);
     if (!archivoEntrada.is_open()) {

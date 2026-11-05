@@ -254,6 +254,21 @@ static void probarSalidaNoEscribible(const std::string& rutaEntrada) {
     assert(flujoError.str().find("no se pudo crear o escribir") != std::string::npos);
 }
 
+static void probarSalidaIgualALaEntrada(const std::string& rutaEntrada) {
+    OpcionesCLI opciones;
+    opciones.archivoEntrada = rutaEntrada;
+    opciones.archivoSalida = "./" + rutaEntrada;
+    std::stringstream flujoSalida, flujoError;
+    assert(AnalizadorCLI::ejecutar(opciones, flujoSalida, flujoError) == 1);
+    assert(flujoSalida.str().empty());
+    assert(flujoError.str().find("es el mismo archivo de entrada") != std::string::npos);
+
+    std::ifstream archivoPreservado(rutaEntrada);
+    std::stringstream contenidoPreservado;
+    contenidoPreservado << archivoPreservado.rdbuf();
+    assert(contenidoPreservado.str().find("mov rdi, 15") != std::string::npos);
+}
+
 static void probarRechazoSinSobrescribir(const std::string& rutaEntrada, const std::string& rutaSalida) {
     std::ofstream archivoEntrada(rutaEntrada);
     archivoEntrada << "; cabecera\n\nadd rax,,5\n";
@@ -368,6 +383,7 @@ void probarEjecucionCLI() {
     probarVolcadoIR(rutaEntrada);
     probarArchivoSalida(rutaEntrada, rutaSalida);
     probarSalidaNoEscribible(rutaEntrada);
+    probarSalidaIgualALaEntrada(rutaEntrada);
     probarRechazoSinSobrescribir(rutaEntrada, rutaSalida);
     probarEtiquetaDuplicadaSinSobrescribir(rutaEntrada, rutaSalida);
     probarCorpusInvalidoSinSobrescribir(rutaSalida);
