@@ -204,6 +204,15 @@ void probarRechazoSintaxisMalformada() {
     }
 }
 
+void probarEtiquetaConservadaTrasErrorDeSintaxis() {
+    // El error de la linea 1 no debe provocar ademas "etiqueta no definida" en la linea 2.
+    ResultadoTraduccion resultado = Traductor::traducir("inicio: 5\njmp inicio\n");
+    assert(!resultado.esExitoso());
+    assert(resultado.diagnosticos.size() == 1);
+    assert(resultado.diagnosticos[0].codigo == CodigosDiagnostico::kSintaxisInvalida);
+    assert(resultado.diagnosticos[0].numeroLinea == 1);
+}
+
 void probarLimitesNumericosYConsumoCompleto() {
     const std::vector<std::string> invalidos = {
         "0x", "+0x", "-0x", "9223372036854775808",
@@ -290,6 +299,7 @@ int main() {
     probarAnalisisStack();
     probarAnalisisLlamadas();
     probarRechazoSintaxisMalformada();
+    probarEtiquetaConservadaTrasErrorDeSintaxis();
     probarLimitesNumericosYConsumoCompleto();
     probarAvanceDelIndiceDeMemoria();
     std::cout << "Todas las pruebas del analizador sintactico pasaron con exito.\n";

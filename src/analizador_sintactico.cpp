@@ -162,6 +162,8 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
 
     if (!tokens[indice].es(TipoToken::Identificador)) {
         Instruccion invalida(CodigoOperacion::Desconocido, numeroLinea);
+        // La etiqueta ya quedo definida: sin ella, cada salto hacia aqui daria un segundo error falso.
+        invalida.etiqueta = etiquetaDetectada;
         invalida.errorSintactico = Diagnostico::crearError(
             CodigosDiagnostico::kSintaxisInvalida, numeroLinea, "se esperaba un mnemonico o una etiqueta valida");
         return invalida;
