@@ -1,37 +1,14 @@
 #include "analizador_sintactico.hpp"
 #include <cctype>
 
-static Operando clasificarTokensOperando(const std::vector<Token>& tokens) {
-    if (tokens.empty()) {
-        return Operando(TipoOperando::Desconocido, "");
-    }
+// Operando leido junto con la causa de su rechazo, para elegir el diagnostico correcto.
+struct OperandoAnalizado {
+    Operando operando;
+    // Verdadero si se rechazo por un numero incompleto o que no cabe en int64_t.
+    bool literalInvalido;
+};
 
-    const Token& primerToken = tokens[0];
-    if (primerToken.es(TipoToken::CorcheteAbre)) {
-        size_t indice = 0;
-        Operando operando = AnalizadorSintactico::analizarOperandoMemoria(tokens, indice);
-        if (indice == tokens.size()) {
-            return operando;
-        }
-    } else if (tokens.size() == 1) {
-        if (primerToken.es(TipoToken::Registro)) {
-            return Operando::crearRegistro(primerToken.texto);
-        }
-        if (primerToken.es(TipoToken::Inmediato)) {
-            return Operando::crearInmediato(primerToken.texto);
-        }
-        if (primerToken.es(TipoToken::Identificador)) {
-            return Operando::crearEtiqueta(primerToken.texto);
-        }
-    }
-    return Operando(TipoOperando::Desconocido, primerToken.texto);
-}
-
-Operando AnalizadorSintactico::clasificarOperando(const std::string& textoOperando) {
-    return clasificarTokensOperando(AnalizadorLexico::tokenizarLinea(textoOperando, 1));
-}
-
-static Operando rechazarMemoriaInvalida(const std::vector<Token>& tokens, size_t& indice) {
+static OperandoAnalizado rechazarMemoriaInvalida(const std::vector<Token>& tokens, size_t& indice) {
     while (indice < tokens.size() && !tokens[indice].es(TipoToken::CorcheteCierra) &&
            !tokens[indice].es(TipoToken::FinDeLinea)) {
         indice++;
@@ -39,12 +16,12 @@ static Operando rechazarMemoriaInvalida(const std::vector<Token>& tokens, size_t
     if (indice < tokens.size() && tokens[indice].es(TipoToken::CorcheteCierra)) {
         indice++;
     }
-    return Operando(TipoOperando::Desconocido, "[");
+    return {Operando(TipoOperando::Desconocido, "["), false};
 }
 
-Operando AnalizadorSintactico::analizarOperandoMemoria(const std::vector<Token>& tokens, size_t& indice) {
+static OperandoAnalizado analizarMemoria(const std::vector<Token>& tokens, size_t& indice) {
     if (indice >= tokens.size() || !tokens[indice].es(TipoToken::CorcheteAbre)) {
-        return Operando(TipoOperando::Desconocido, "");
+        return {Operando(TipoOperando::Desconocido, ""), false};
     }
     indice++;
 
@@ -60,7 +37,7 @@ Operando AnalizadorSintactico::analizarOperandoMemoria(const std::vector<Token>&
 
     if (indice < tokens.size() && tokens[indice].es(TipoToken::CorcheteCierra)) {
         indice++;
-        return Operando::crearMemoria(registroBase, 0, 64);
+        return {Operando::crearMemoria(registroBase, 0, 64), false};
     }
     if (indice >= tokens.size()) {
         return rechazarMemoriaInvalida(tokens, indice);
@@ -99,9 +76,45 @@ Operando AnalizadorSintactico::analizarOperandoMemoria(const std::vector<Token>&
     // Convertir con el signo incluido evita negar INT64_MIN y detecta desbordamientos.
     Operando desplazamiento = Operando::crearInmediato(literalDesplazamiento);
     if (!desplazamiento.esInmediato()) {
-        return Operando(TipoOperando::Desconocido, "[");
+        return {Operando(TipoOperando::Desconocido, "["), true};
     }
-    return Operando::crearMemoria(registroBase, desplazamiento.valorNumerico, 64);
+    return {Operando::crearMemoria(registroBase, desplazamiento.valorNumerico, 64), false};
+}
+
+Operando AnalizadorSintactico::analizarOperandoMemoria(const std::vector<Token>& tokens, size_t& indice) {
+    return analizarMemoria(tokens, indice).operando;
+}
+
+static OperandoAnalizado clasificarTokensOperando(const std::vector<Token>& tokens) {
+    if (tokens.empty()) {
+        return {Operando(TipoOperando::Desconocido, ""), false};
+    }
+
+    const Token& primerToken = tokens[0];
+    if (primerToken.es(TipoToken::CorcheteAbre)) {
+        size_t indice = 0;
+        OperandoAnalizado memoria = analizarMemoria(tokens, indice);
+        if (indice == tokens.size()) {
+            return memoria;
+        }
+    } else if (tokens.size() == 1) {
+        if (primerToken.es(TipoToken::Registro)) {
+            return {Operando::crearRegistro(primerToken.texto), false};
+        }
+        if (primerToken.es(TipoToken::Inmediato)) {
+            Operando inmediato = Operando::crearInmediato(primerToken.texto);
+            bool literalInvalido = !inmediato.esInmediato();
+            return {inmediato, literalInvalido};
+        }
+        if (primerToken.es(TipoToken::Identificador)) {
+            return {Operando::crearEtiqueta(primerToken.texto), false};
+        }
+    }
+    return {Operando(TipoOperando::Desconocido, primerToken.texto), false};
+}
+
+Operando AnalizadorSintactico::clasificarOperando(const std::string& textoOperando) {
+    return clasificarTokensOperando(AnalizadorLexico::tokenizarLinea(textoOperando, 1)).operando;
 }
 
 static std::vector<Token> leerTokensOperando(const std::vector<Token>& tokens, size_t& indice) {
@@ -121,9 +134,8 @@ static std::vector<Token> leerTokensOperando(const std::vector<Token>& tokens, s
     return std::vector<Token>(tokens.begin() + inicioOperando, tokens.begin() + indice);
 }
 
-static Diagnostico crearErrorOperando(const std::vector<Token>& tokensOperando, int numeroLinea) {
-    bool esLiteralInvalido = tokensOperando.size() == 1 && tokensOperando[0].es(TipoToken::Inmediato);
-    if (esLiteralInvalido) {
+static Diagnostico crearErrorOperando(bool literalInvalido, int numeroLinea) {
+    if (literalInvalido) {
         return Diagnostico::crearError(CodigosDiagnostico::kInmediatoInvalido, numeroLinea,
                                       "literal inmediato invalido o fuera del rango de int64_t");
     }
@@ -193,10 +205,10 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
     // Cada campo entre comas debe contener exactamente un operando completo.
     while (indice < tokens.size() && !tokens[indice].es(TipoToken::FinDeLinea)) {
         std::vector<Token> tokensOperando = leerTokensOperando(tokens, indice);
-        Operando operando = clasificarTokensOperando(tokensOperando);
-        instruccion.agregarOperando(operando);
-        if (operando.tipo == TipoOperando::Desconocido) {
-            instruccion.errorSintactico = crearErrorOperando(tokensOperando, numeroLinea);
+        OperandoAnalizado analizado = clasificarTokensOperando(tokensOperando);
+        instruccion.agregarOperando(analizado.operando);
+        if (analizado.operando.tipo == TipoOperando::Desconocido) {
+            instruccion.errorSintactico = crearErrorOperando(analizado.literalInvalido, numeroLinea);
             return instruccion;
         }
 

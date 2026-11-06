@@ -257,6 +257,8 @@ void probarLimitesNumericosYConsumoCompleto() {
         ResultadoTraduccion resultado = Traductor::traducir("mov rax, " + memoria);
         assert(!resultado.esExitoso());
         assert(resultado.codigoGenerado.empty());
+        // El mismo codigo que un inmediato fuera de rango escrito sin corchetes.
+        assert(resultado.diagnosticos[0].codigo == CodigosDiagnostico::kInmediatoInvalido);
     }
 }
 

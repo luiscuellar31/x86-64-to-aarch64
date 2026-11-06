@@ -83,7 +83,7 @@ Queda explícitamente fuera de soporte:
 - **Instrucciones con más de dos operandos** en x86-64.
 - **Prefijos de segmento o bloqueos de bus:** (`lock`, `fs:`, `gs:`).
 
-La normalización conserva las comas vacías o sobrantes para que el parser las rechace. Los errores de sintaxis producen `E030`, y los inmediatos incompletos o desbordados producen `E024`. Se conserva la línea original, y un programa rechazado no genera salida AArch64 parcial.
+La normalización conserva las comas vacías o sobrantes para que el parser las rechace. Los errores de sintaxis producen `E030`, y los inmediatos incompletos o desbordados producen `E024`, también cuando son el desplazamiento de un operando de memoria. Se conserva la línea original, y un programa rechazado no genera salida AArch64 parcial.
 
 ## 8. Uso limitado de rsp
 
