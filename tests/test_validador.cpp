@@ -5,7 +5,7 @@
 #include "traductor.hpp"
 
 void probarCasosValidos() {
-    std::cout << "[Test Gate] Probando instrucciones validas...\n";
+    std::cout << "[Test] Probando instrucciones validas...\n";
 
     GestorDiagnosticos gestor;
     std::vector<Instruccion> validas = {
@@ -43,7 +43,7 @@ void probarCasosValidos() {
 }
 
 void probarRegistrosDesconocidos() {
-    std::cout << "[Test Gate] Probando rechazo de registros no soportados o de 32 bits (E021)...\n";
+    std::cout << "[Test] Probando rechazo de registros no soportados o de 32 bits (E021)...\n";
 
     GestorDiagnosticos gestor;
     // 'eax' no es de 64 bits en nuestro subconjunto
@@ -69,7 +69,7 @@ void probarRegistrosDesconocidos() {
 }
 
 void probarOperandosInvertidos() {
-    std::cout << "[Test Gate] Probando rechazo de operandos invertidos o de tipo invalido (E014)...\n";
+    std::cout << "[Test] Probando rechazo de operandos invertidos o de tipo invalido (E014)...\n";
 
     GestorDiagnosticos gestor;
     // Constante como primer operando (destino inmediato)
@@ -102,7 +102,7 @@ void probarOperandosInvertidos() {
 }
 
 void probarExcesoOperandos() {
-    std::cout << "[Test Gate] Probando rechazo de exceso de operandos (E022)...\n";
+    std::cout << "[Test] Probando rechazo de exceso de operandos (E022)...\n";
 
     // 1. Tres operandos en add
     GestorDiagnosticos gestor1;
@@ -132,7 +132,7 @@ void probarExcesoOperandos() {
 }
 
 void probarFaltaOperandos() {
-    std::cout << "[Test Gate] Probando rechazo por falta de operandos (E023)...\n";
+    std::cout << "[Test] Probando rechazo por falta de operandos (E023)...\n";
 
     GestorDiagnosticos gestor;
     Instruccion instruccionUnOp = AnalizadorSintactico::analizarTexto("mov rax", 6);
@@ -155,7 +155,7 @@ void probarFaltaOperandos() {
 }
 
 void probarInstruccionDesconocida() {
-    std::cout << "[Test Gate] Probando rechazo de instruccion desconocida (E001)...\n";
+    std::cout << "[Test] Probando rechazo de instruccion desconocida (E001)...\n";
 
     GestorDiagnosticos gestor;
     Instruccion instruccionDesconocida = AnalizadorSintactico::analizarTexto("vmovaps ymm0, ymm1", 7);
@@ -166,7 +166,7 @@ void probarInstruccionDesconocida() {
 }
 
 void probarEtiquetasNoDefinidas() {
-    std::cout << "[Test Gate] Probando rechazo de saltos a etiquetas no definidas (E040)...\n";
+    std::cout << "[Test] Probando rechazo de saltos a etiquetas no definidas (E040)...\n";
 
     GestorDiagnosticos gestor;
     std::vector<Instruccion> programa = {
@@ -185,7 +185,7 @@ void probarEtiquetasNoDefinidas() {
 }
 
 void probarMemoriaLocal() {
-    std::cout << "[Test Gate] Probando validacion de memoria local controlada...\n";
+    std::cout << "[Test] Probando validacion de memoria local controlada...\n";
 
     // 1. Casos validos de memoria en mov
     GestorDiagnosticos gestorValido;
@@ -247,7 +247,7 @@ void probarMemoriaLocal() {
 }
 
 void probarInstruccionesStack() {
-    std::cout << "[Test Gate] Probando validacion de instrucciones de stack (push, pop)...\n";
+    std::cout << "[Test] Probando validacion de instrucciones de stack (push, pop)...\n";
 
     // 1. Casos validos
     GestorDiagnosticos gestorValido;
@@ -297,7 +297,7 @@ void probarInstruccionesStack() {
 }
 
 void probarValidacionLlamadas() {
-    std::cout << "[Test Gate] Probando validacion de instruccion call...\n";
+    std::cout << "[Test] Probando validacion de instruccion call...\n";
 
     // 1. Caso valido con definicion de subrutina
     GestorDiagnosticos gestorValido;
@@ -533,7 +533,7 @@ void probarEtiquetasConNombreDeRegistroAArch64() {
 }
 
 int main() {
-    std::cout << "=== Pruebas Gate del Validador Semantico ===\n";
+    std::cout << "=== Pruebas del Validador Semantico ===\n";
     probarCasosValidos();
     probarRegistrosDesconocidos();
     probarOperandosInvertidos();
@@ -554,6 +554,6 @@ int main() {
     probarOperandosQueNoSonDatos();
     probarExcesoDeOperandosEnMov();
     probarBaseDeMemoriaQueNoEsRegistro();
-    std::cout << "Todas las condiciones Gate del validador pasaron con exito.\n";
+    std::cout << "Todas las pruebas del validador pasaron con exito.\n";
     return 0;
 }
