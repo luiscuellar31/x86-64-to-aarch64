@@ -70,10 +70,21 @@ void probarNormalizacionProgramaCompleto() {
     std::cout << "  -> Exito en conservacion de lineas y filtrado.\n";
 }
 
+void probarMarcaBomInicial() {
+    std::cout << "[Test] Probando que la marca BOM de UTF-8 no altera la primera linea...\n";
+
+    std::vector<LineaNormalizada> lineas = Normalizador::normalizarCodigo("\xEF\xBB\xBFmov rax, 1\nret\n");
+    assert(lineas.size() == 2);
+    assert(lineas[0].numeroLineaOriginal == 1);
+    assert(lineas[0].contenido == "mov rax, 1");
+    assert(lineas[1].contenido == "ret");
+}
+
 int main() {
     std::cout << "=== Ejecutando pruebas unitarias de Normalizador ===\n";
     probarNormalizacionLineaIndividual();
     probarNormalizacionProgramaCompleto();
+    probarMarcaBomInicial();
     std::cout << "Todas las pruebas pasaron correctamente.\n";
     return 0;
 }

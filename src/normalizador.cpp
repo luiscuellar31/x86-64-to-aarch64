@@ -154,7 +154,15 @@ std::string Normalizador::normalizarLinea(const std::string& lineaCruda) {
 
 std::vector<LineaNormalizada> Normalizador::normalizarCodigo(const std::string& codigoFuente) {
     std::vector<LineaNormalizada> lineasResultado;
-    std::stringstream flujoLineas(codigoFuente);
+
+    // Algunos editores anteponen la marca BOM de UTF-8; no forma parte del programa.
+    const std::string marcaBom = "\xEF\xBB\xBF";
+    size_t inicioDelCodigo = 0;
+    if (codigoFuente.compare(0, marcaBom.size(), marcaBom) == 0) {
+        inicioDelCodigo = marcaBom.size();
+    }
+
+    std::stringstream flujoLineas(codigoFuente.substr(inicioDelCodigo));
     std::string lineaActual;
     int numeroLinea = 1;
 
