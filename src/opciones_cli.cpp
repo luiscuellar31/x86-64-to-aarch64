@@ -7,7 +7,7 @@
 ResultadoParseoCLI AnalizadorCLI::parsear(int argc, char* argv[]) {
     ResultadoParseoCLI resultado;
 
-    // Sin argumentos se ejecuta la demostracion interactiva por defecto
+    // Sin argumentos se ejecuta la demostracion interna
     if (argc <= 1) {
         resultado.opciones.ejecutarDemo = true;
         return resultado;
@@ -73,7 +73,7 @@ void AnalizadorCLI::mostrarAyuda(std::ostream& salida) {
            << "  --explain                Muestra explicaciones didacticas de las reglas aplicadas.\n"
            << "  --dump-ir                Vuelca la representacion intermedia (IR x86-64 y AArch64).\n\n"
            << "Comportamiento por defecto:\n"
-           << "  Sin opciones ni archivo: Ejecuta una demostracion interactiva interna.\n"
+           << "  Sin opciones ni archivo: Traduce un programa de ejemplo incluido.\n"
            << "  Con archivo de entrada:  Emite el codigo ensamblador AArch64 a la salida estandar\n"
            << "                           (o al archivo especificado mediante -o).\n";
 }

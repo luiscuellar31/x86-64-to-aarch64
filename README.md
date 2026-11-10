@@ -177,7 +177,7 @@ Con `CONSTRUIR_GUI=ON`, CTest añade `TestVentanaTraductor`, que comprueba los p
 # Versión de la herramienta
 ./build/x86_64_to_aarch64 --version
 
-# Demostración interactiva interna (sin argumentos)
+# Demostración con un programa de ejemplo incluido (sin argumentos)
 ./build/x86_64_to_aarch64
 
 # Traducción directa hacia la salida estándar
