@@ -1,6 +1,5 @@
 # Build folders
-build/
-build*
+/build*/
 
 # SO
 .DS_Store
