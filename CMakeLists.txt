@@ -1,8 +1,8 @@
 # Version minima de CMake requerida
 cmake_minimum_required(VERSION 3.22)
 
-# Nombre del proyecto, lenguaje y version inicial
-project(x86_64_to_aarch64 LANGUAGES CXX VERSION 0.0.1)
+# Nombre del proyecto, lenguaje y version. Es la unica definicion: --version la recibe desde aqui.
+project(x86_64_to_aarch64 LANGUAGES CXX VERSION 0.3.6)
 
 # Estandar de C++17 requerido
 set(CMAKE_CXX_STANDARD 17)
@@ -34,6 +34,10 @@ add_library(traductor_nucleo STATIC
 
 target_include_directories(traductor_nucleo PUBLIC
     include
+)
+
+target_compile_definitions(traductor_nucleo PRIVATE
+    VERSION_TRADUCTOR="${PROJECT_VERSION}"
 )
 
 # -----------------------------------------------------------------------------
