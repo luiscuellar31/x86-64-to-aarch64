@@ -1,7 +1,6 @@
 #include "analizador_lexico.hpp"
 #include "tabla_registros.hpp"
 #include <cctype>
-#include <sstream>
 
 std::string tipoTokenATexto(TipoToken tipo) {
     switch (tipo) {
@@ -23,8 +22,6 @@ std::string tipoTokenATexto(TipoToken tipo) {
             return "Mas";
         case TipoToken::Menos:
             return "Menos";
-        case TipoToken::FinDeLinea:
-            return "FinDeLinea";
         case TipoToken::Desconocido:
         default:
             return "Desconocido";
@@ -169,24 +166,4 @@ std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLine
     }
 
     return tokens;
-}
-
-std::vector<Token> AnalizadorLexico::tokenizarPrograma(const std::string& codigoFuente) {
-    std::vector<Token> todosLosTokens;
-    std::stringstream flujo(codigoFuente);
-    std::string linea;
-    int numeroLinea = 1;
-
-    while (std::getline(flujo, linea)) {
-        std::vector<Token> tokensDeLinea = tokenizarLinea(linea, numeroLinea);
-        if (!tokensDeLinea.empty()) {
-            for (const auto& token : tokensDeLinea) {
-                todosLosTokens.push_back(token);
-            }
-            todosLosTokens.push_back(Token(TipoToken::FinDeLinea, "\n", numeroLinea, static_cast<int>(linea.size()) + 1));
-        }
-        numeroLinea++;
-    }
-
-    return todosLosTokens;
 }

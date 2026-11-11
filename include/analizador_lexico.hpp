@@ -17,8 +17,7 @@ enum class TipoToken {
     CorcheteAbre,   // '['
     CorcheteCierra, // ']'
     Mas,            // '+'
-    Menos,          // '-'
-    FinDeLinea      // Fin de instruccion o linea
+    Menos           // '-'
 };
 
 /**
@@ -54,13 +53,6 @@ public:
      * @return Vector de tokens reconocidos.
      */
     static std::vector<Token> tokenizarLinea(const std::string& textoLinea, int numeroLinea = 1);
-
-    /**
-     * @brief Convierte un programa completo en una secuencia de tokens con marcadores FinDeLinea.
-     * @param codigoFuente Texto completo del programa.
-     * @return Vector con todos los tokens del programa.
-     */
-    static std::vector<Token> tokenizarPrograma(const std::string& codigoFuente);
 };
 
 #endif // ANALIZADOR_LEXICO_HPP

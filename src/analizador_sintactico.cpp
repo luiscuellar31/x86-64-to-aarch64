@@ -9,8 +9,7 @@ struct OperandoAnalizado {
 };
 
 static OperandoAnalizado rechazarMemoriaInvalida(const std::vector<Token>& tokens, size_t& indice) {
-    while (indice < tokens.size() && !tokens[indice].es(TipoToken::CorcheteCierra) &&
-           !tokens[indice].es(TipoToken::FinDeLinea)) {
+    while (indice < tokens.size() && !tokens[indice].es(TipoToken::CorcheteCierra)) {
         indice++;
     }
     if (indice < tokens.size() && tokens[indice].es(TipoToken::CorcheteCierra)) {
@@ -120,7 +119,7 @@ Operando AnalizadorSintactico::clasificarOperando(const std::string& textoOperan
 static std::vector<Token> leerTokensOperando(const std::vector<Token>& tokens, size_t& indice) {
     size_t inicioOperando = indice;
     int profundidadCorchetes = 0;
-    while (indice < tokens.size() && !tokens[indice].es(TipoToken::FinDeLinea)) {
+    while (indice < tokens.size()) {
         if (tokens[indice].es(TipoToken::Coma) && profundidadCorchetes == 0) {
             break;
         }
@@ -158,7 +157,7 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
         indice = 2; // Avanzamos tras el identificador y los dos puntos
 
         // Si la línea solo contenía la etiqueta
-        if (indice >= tokens.size() || tokens[indice].es(TipoToken::FinDeLinea)) {
+        if (indice >= tokens.size()) {
             Instruccion instruccionEtiqueta(CodigoOperacion::Etiqueta, numeroLinea);
             instruccionEtiqueta.etiqueta = etiquetaDetectada;
             return instruccionEtiqueta;
@@ -166,12 +165,6 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
     }
 
     // 2. Extraer el mnemónico
-    if (indice >= tokens.size() || tokens[indice].es(TipoToken::FinDeLinea)) {
-        Instruccion instruccionVacia(CodigoOperacion::Desconocido, numeroLinea);
-        instruccionVacia.etiqueta = etiquetaDetectada;
-        return instruccionVacia;
-    }
-
     if (!tokens[indice].es(TipoToken::Identificador)) {
         Instruccion invalida(CodigoOperacion::Desconocido, numeroLinea);
         // La etiqueta ya quedo definida: sin ella, cada salto hacia aqui daria un segundo error falso.
@@ -195,15 +188,14 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
     }
     indice++;
 
-    if (indice < tokens.size() && !tokens[indice].es(TipoToken::FinDeLinea) &&
-        tokens[indice].columna <= columnaFinMnemonico) {
+    if (indice < tokens.size() && tokens[indice].columna <= columnaFinMnemonico) {
         instruccion.errorSintactico = Diagnostico::crearError(
             CodigosDiagnostico::kSintaxisInvalida, numeroLinea, "el mnemonico y sus operandos requieren un espacio separador");
         return instruccion;
     }
 
     // Cada campo entre comas debe contener exactamente un operando completo.
-    while (indice < tokens.size() && !tokens[indice].es(TipoToken::FinDeLinea)) {
+    while (indice < tokens.size()) {
         std::vector<Token> tokensOperando = leerTokensOperando(tokens, indice);
         OperandoAnalizado analizado = clasificarTokensOperando(tokensOperando);
         instruccion.agregarOperando(analizado.operando);
@@ -214,7 +206,7 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
 
         if (indice < tokens.size() && tokens[indice].es(TipoToken::Coma)) {
             indice++;
-            if (indice >= tokens.size() || tokens[indice].es(TipoToken::FinDeLinea)) {
+            if (indice >= tokens.size()) {
                 instruccion.errorSintactico = Diagnostico::crearError(
                     CodigosDiagnostico::kSintaxisInvalida, numeroLinea, "falta un operando despues de la coma");
                 return instruccion;

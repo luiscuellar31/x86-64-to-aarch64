@@ -284,12 +284,11 @@ void probarAvanceDelIndiceDeMemoria() {
         assert(operando.esMemoria() == caso.esValido);
     }
 
-    std::vector<Token> tokens = AnalizadorLexico::tokenizarPrograma("[rbp +\nret\n");
+    std::vector<Token> tokens = AnalizadorLexico::tokenizarLinea("[rbp +", 5);
     size_t indice = 0;
     Operando invalido = AnalizadorSintactico::analizarOperandoMemoria(tokens, indice);
     assert(invalido.tipo == TipoOperando::Desconocido);
-    assert(indice == 3);
-    assert(tokens[indice].es(TipoToken::FinDeLinea));
+    assert(indice == tokens.size());
 }
 
 int main() {

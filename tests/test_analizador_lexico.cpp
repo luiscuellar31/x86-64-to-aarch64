@@ -42,24 +42,16 @@ void probarInstruccionTokenizada() {
     std::cout << "  -> Exito en instruccion completa.\n";
 }
 
-void probarEtiquetasYPrograma() {
-    std::cout << "[Test] Probando tokenizacion de etiquetas y programa...\n";
+void probarEtiquetas() {
+    std::cout << "[Test] Probando tokenizacion de etiquetas...\n";
 
-    std::string codigo =
-        "inicio:\n"
-        "    ret\n";
-
-    std::vector<Token> tokens = AnalizadorLexico::tokenizarPrograma(codigo);
-    // Linea 1: inicio, :, \n (FinDeLinea) -> 3 tokens
-    // Linea 2: ret, \n (FinDeLinea) -> 2 tokens
-    assert(tokens.size() == 5);
+    std::vector<Token> tokens = AnalizadorLexico::tokenizarLinea("inicio: ret", 1);
+    assert(tokens.size() == 3);
     assert(tokens[0].es(TipoToken::Identificador) && tokens[0].texto == "inicio");
     assert(tokens[1].es(TipoToken::DosPuntos));
-    assert(tokens[2].es(TipoToken::FinDeLinea));
-    assert(tokens[3].es(TipoToken::Identificador) && tokens[3].texto == "ret");
-    assert(tokens[4].es(TipoToken::FinDeLinea));
+    assert(tokens[2].es(TipoToken::Identificador) && tokens[2].texto == "ret");
 
-    std::cout << "  -> Exito en programa con FinDeLinea.\n";
+    std::cout << "  -> Exito en etiquetas.\n";
 }
 
 void probarTokensMemoria() {
@@ -105,7 +97,7 @@ int main() {
     std::cout << "=== Pruebas unitarias de AnalizadorLexico ===\n";
     probarTokensIndividuales();
     probarInstruccionTokenizada();
-    probarEtiquetasYPrograma();
+    probarEtiquetas();
     probarTokensMemoria();
     std::cout << "Todas las pruebas del analizador lexico pasaron con exito.\n";
     return 0;
