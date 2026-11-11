@@ -1,5 +1,4 @@
 #include "instruccion.hpp"
-#include <cctype>
 #include <stdexcept>
 
 std::string codigoOperacionATexto(CodigoOperacion codigo) {
@@ -142,10 +141,6 @@ std::string OperandoMemoria::aTexto() const {
     return "[" + registroBase + " - " + magnitudTexto + "]";
 }
 
-Operando::Operando()
-    : tipo(TipoOperando::Desconocido), valor(""), valorNumerico(0), memoria() {
-}
-
 Operando::Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t valorNum)
     : tipo(tipoOperando), valor(valorTexto), valorNumerico(valorNum), memoria() {
 }
@@ -209,10 +204,6 @@ Operando Operando::crearInmediato(const std::string& valorInmediato) {
     return Operando(TipoOperando::Desconocido, valorInmediato);
 }
 
-Operando Operando::crearInmediato(int64_t valorNum) {
-    return Operando(TipoOperando::Inmediato, std::to_string(valorNum), valorNum);
-}
-
 Operando Operando::crearEtiqueta(const std::string& nombreEtiqueta) {
     return Operando(TipoOperando::Etiqueta, nombreEtiqueta, 0);
 }
@@ -220,10 +211,6 @@ Operando Operando::crearEtiqueta(const std::string& nombreEtiqueta) {
 Operando Operando::crearMemoria(const std::string& registroBase, int64_t desplazamiento, int anchoBits) {
     OperandoMemoria operandoMemoria(registroBase, desplazamiento, anchoBits);
     return Operando(operandoMemoria);
-}
-
-Operando Operando::crearMemoria(const OperandoMemoria& opMemoria) {
-    return Operando(opMemoria);
 }
 
 std::string Operando::aTexto() const {
@@ -247,10 +234,6 @@ bool Instruccion::tieneEtiqueta() const {
 
 bool Instruccion::esEtiquetaPura() const {
     return codigoOperacion == CodigoOperacion::Etiqueta;
-}
-
-bool Instruccion::esInstruccion(CodigoOperacion codigo) const {
-    return codigoOperacion == codigo;
 }
 
 bool Instruccion::esSalto() const {
@@ -285,35 +268,4 @@ const Operando& Instruccion::operando(size_t indice) const {
 
 void Instruccion::agregarOperando(const Operando& operando) {
     operandos.push_back(operando);
-}
-
-void Instruccion::imprimir(std::ostream& salida) const {
-    salida << "Instruccion (linea " << numeroLinea << "):\n";
-
-    if (tieneEtiqueta()) {
-        salida << "  Etiqueta: " << etiqueta << "\n";
-    }
-
-    salida << "  Opcode: " << codigoOperacionATexto(codigoOperacion) << "\n";
-    salida << "  Operandos:\n";
-
-    if (operandos.empty()) {
-        salida << "    (ninguno)\n";
-        return;
-    }
-
-    for (size_t indice = 0; indice < operandos.size(); ++indice) {
-        const Operando& operandoActual = operandos[indice];
-        salida << "    [" << indice << "] "
-               << tipoOperandoATexto(operandoActual.tipo)
-               << " -> " << operandoActual.valor;
-        if (operandoActual.esInmediato()) {
-            salida << " (valor numerico: " << operandoActual.valorNumerico << ")";
-        } else if (operandoActual.esMemoria()) {
-            salida << " (base: " << operandoActual.memoria.registroBase
-                   << ", disp: " << operandoActual.memoria.desplazamiento
-                   << ", ancho: " << operandoActual.memoria.anchoBits << " bits)";
-        }
-        salida << "\n";
-    }
 }

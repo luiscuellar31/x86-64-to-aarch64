@@ -78,14 +78,8 @@ struct OperandoAArch64 {
     int64_t valorNumerico;
     OperandoMemoriaAArch64 memoria;
 
-    OperandoAArch64();
     OperandoAArch64(TipoOperandoAArch64 tipoOp, const std::string& valorTexto, int64_t valorNum = 0);
     OperandoAArch64(const OperandoMemoriaAArch64& opMemoria);
-
-    bool esRegistro() const;
-    bool esInmediato() const;
-    bool esEtiqueta() const;
-    bool esMemoria() const;
 
     static OperandoAArch64 crearRegistro(const std::string& nombreRegistro);
     static OperandoAArch64 crearInmediato(int64_t valorNum);
@@ -93,7 +87,6 @@ struct OperandoAArch64 {
     static OperandoAArch64 crearInmediatoHexadecimal(int64_t valorNum);
     static OperandoAArch64 crearEtiqueta(const std::string& nombreEtiqueta);
     static OperandoAArch64 crearMemoria(const std::string& registroBase, int64_t desplazamiento = 0, ModoIndexadoAArch64 modo = ModoIndexadoAArch64::Offset);
-    static OperandoAArch64 crearMemoria(const OperandoMemoriaAArch64& opMemoria);
 
     // Formatea el operando para su emision en ensamblador AArch64 (ej. anteponiendo '#' a inmediatos)
     std::string emitirTexto() const;

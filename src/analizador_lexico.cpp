@@ -2,47 +2,12 @@
 #include "tabla_registros.hpp"
 #include <cctype>
 
-std::string tipoTokenATexto(TipoToken tipo) {
-    switch (tipo) {
-        case TipoToken::Identificador:
-            return "Identificador";
-        case TipoToken::Registro:
-            return "Registro";
-        case TipoToken::Inmediato:
-            return "Inmediato";
-        case TipoToken::Coma:
-            return "Coma";
-        case TipoToken::DosPuntos:
-            return "DosPuntos";
-        case TipoToken::CorcheteAbre:
-            return "CorcheteAbre";
-        case TipoToken::CorcheteCierra:
-            return "CorcheteCierra";
-        case TipoToken::Mas:
-            return "Mas";
-        case TipoToken::Menos:
-            return "Menos";
-        case TipoToken::Desconocido:
-        default:
-            return "Desconocido";
-    }
-}
-
-Token::Token()
-    : tipo(TipoToken::Desconocido), texto(""), numeroLinea(1), columna(1) {
-}
-
 Token::Token(TipoToken tipoToken, const std::string& valorTexto, int linea, int col)
     : tipo(tipoToken), texto(valorTexto), numeroLinea(linea), columna(col) {
 }
 
 bool Token::es(TipoToken tipoEsperado) const {
     return tipo == tipoEsperado;
-}
-
-std::string Token::aTexto() const {
-    return "[" + tipoTokenATexto(tipo) + ": \"" + texto + "\" (L" +
-           std::to_string(numeroLinea) + ", C" + std::to_string(columna) + ")]";
 }
 
 std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLinea, int numeroLinea) {

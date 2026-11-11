@@ -69,32 +69,12 @@ std::string OperandoMemoriaAArch64::emitirTexto() const {
     return "[" + registroBase + ", #" + std::to_string(desplazamiento) + "]";
 }
 
-OperandoAArch64::OperandoAArch64()
-    : tipo(TipoOperandoAArch64::Desconocido), valor(""), valorNumerico(0), memoria() {
-}
-
 OperandoAArch64::OperandoAArch64(TipoOperandoAArch64 tipoOp, const std::string& valorTexto, int64_t valorNum)
     : tipo(tipoOp), valor(valorTexto), valorNumerico(valorNum), memoria() {
 }
 
 OperandoAArch64::OperandoAArch64(const OperandoMemoriaAArch64& opMemoria)
     : tipo(TipoOperandoAArch64::Memoria), valor(opMemoria.emitirTexto()), valorNumerico(0), memoria(opMemoria) {
-}
-
-bool OperandoAArch64::esRegistro() const {
-    return tipo == TipoOperandoAArch64::Registro;
-}
-
-bool OperandoAArch64::esInmediato() const {
-    return tipo == TipoOperandoAArch64::Inmediato;
-}
-
-bool OperandoAArch64::esEtiqueta() const {
-    return tipo == TipoOperandoAArch64::Etiqueta;
-}
-
-bool OperandoAArch64::esMemoria() const {
-    return tipo == TipoOperandoAArch64::Memoria;
 }
 
 OperandoAArch64 OperandoAArch64::crearRegistro(const std::string& nombreRegistro) {
@@ -126,10 +106,6 @@ OperandoAArch64 OperandoAArch64::crearEtiqueta(const std::string& nombreEtiqueta
 OperandoAArch64 OperandoAArch64::crearMemoria(const std::string& registroBase, int64_t desplazamiento, ModoIndexadoAArch64 modo) {
     OperandoMemoriaAArch64 operandoMemoria(registroBase, desplazamiento, modo);
     return OperandoAArch64(operandoMemoria);
-}
-
-OperandoAArch64 OperandoAArch64::crearMemoria(const OperandoMemoriaAArch64& opMemoria) {
-    return OperandoAArch64(opMemoria);
 }
 
 std::string OperandoAArch64::emitirTexto() const {

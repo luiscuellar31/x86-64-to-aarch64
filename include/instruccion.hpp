@@ -3,7 +3,6 @@
 
 #include <string>
 #include <vector>
-#include <iostream>
 #include <cstdint>
 #include <optional>
 #include "diagnostico.hpp"
@@ -82,9 +81,6 @@ struct Operando {
     int64_t valorNumerico; // Valor parsed si es inmediato numerico
     OperandoMemoria memoria; // Estructura detallada cuando tipo == TipoOperando::Memoria
 
-    // Constructor por defecto
-    Operando();
-
     // Constructor con tipo y valor
     Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t valorNum = 0);
 
@@ -101,10 +97,8 @@ struct Operando {
     static Operando crearRegistro(const std::string& nombreRegistro);
     // Devuelve Desconocido si el literal no es decimal/hexadecimal o excede int64_t.
     static Operando crearInmediato(const std::string& valorInmediato);
-    static Operando crearInmediato(int64_t valorNum);
     static Operando crearEtiqueta(const std::string& nombreEtiqueta);
     static Operando crearMemoria(const std::string& registroBase, int64_t desplazamiento = 0, int anchoBits = 64);
-    static Operando crearMemoria(const OperandoMemoria& opMemoria);
 
     // Representación textual para depuración o explicaciones didácticas
     std::string aTexto() const;
@@ -129,7 +123,6 @@ struct Instruccion {
     // Métodos de consulta semantica
     bool tieneEtiqueta() const;
     bool esEtiquetaPura() const;
-    bool esInstruccion(CodigoOperacion codigo) const;
     bool esSalto() const;
     bool esSaltoCondicional() const;
     bool esStack() const;
@@ -139,9 +132,6 @@ struct Instruccion {
 
     // Permite agregar un operando paso a paso
     void agregarOperando(const Operando& operando);
-
-    // Imprime la estructura jerárquica de la instrucción de manera legible
-    void imprimir(std::ostream& salida = std::cout) const;
 };
 
 #endif // INSTRUCCION_HPP

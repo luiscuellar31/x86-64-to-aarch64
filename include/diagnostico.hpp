@@ -3,7 +3,6 @@
 
 #include <string>
 #include <vector>
-#include <iostream>
 
 /**
  * @brief Nivel de severidad de un diagnóstico emitido por el sistema.
@@ -45,7 +44,6 @@ struct Diagnostico {
     int numeroColumna;
     std::string mensaje;
 
-    Diagnostico();
     Diagnostico(SeveridadDiagnostico nivel, const std::string& codigoError,
                 int linea, const std::string& textoMensaje, int columna = 0);
 
@@ -54,9 +52,6 @@ struct Diagnostico {
                                   const std::string& mensaje, int columna = 0);
 
     static Diagnostico crearAdvertencia(const std::string& codigoError, int linea,
-                                        const std::string& mensaje, int columna = 0);
-
-    static Diagnostico crearInformacion(const std::string& codigoError, int linea,
                                         const std::string& mensaje, int columna = 0);
 
     // Formatea el diagnóstico en formato estándar (ej. "linea 4:1: [E001] ERROR: mensaje")
@@ -71,17 +66,12 @@ private:
     std::vector<Diagnostico> listaDiagnosticos;
 
 public:
-    GestorDiagnosticos();
-
     void agregar(const Diagnostico& diagnostico);
 
     void agregarError(const std::string& codigo, int linea,
                       const std::string& mensaje, int columna = 0);
 
     void agregarAdvertencia(const std::string& codigo, int linea,
-                            const std::string& mensaje, int columna = 0);
-
-    void agregarInformacion(const std::string& codigo, int linea,
                             const std::string& mensaje, int columna = 0);
 
     bool tieneErrores() const;
@@ -92,9 +82,6 @@ public:
 
     const std::vector<Diagnostico>& obtenerTodos() const;
     void limpiar();
-
-    // Imprime todos los diagnósticos registrados en orden
-    void imprimir(std::ostream& salida = std::cout) const;
 };
 
 #endif // DIAGNOSTICO_HPP

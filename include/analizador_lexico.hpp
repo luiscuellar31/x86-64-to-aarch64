@@ -21,11 +21,6 @@ enum class TipoToken {
 };
 
 /**
- * @brief Convierte un TipoToken a su representacion textual descriptiva.
- */
-std::string tipoTokenATexto(TipoToken tipo);
-
-/**
  * @brief Representa un token individual con su valor y posicion en el codigo fuente.
  */
 struct Token {
@@ -34,11 +29,9 @@ struct Token {
     int numeroLinea;
     int columna;
 
-    Token();
     Token(TipoToken tipoToken, const std::string& valorTexto, int linea = 1, int col = 1);
 
     bool es(TipoToken tipoEsperado) const;
-    std::string aTexto() const;
 };
 
 /**

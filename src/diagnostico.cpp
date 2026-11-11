@@ -13,11 +13,6 @@ std::string severidadDiagnosticoATexto(SeveridadDiagnostico severidad) {
     }
 }
 
-Diagnostico::Diagnostico()
-    : severidad(SeveridadDiagnostico::Informacion), codigo(""),
-      numeroLinea(1), numeroColumna(0), mensaje("") {
-}
-
 Diagnostico::Diagnostico(SeveridadDiagnostico nivel, const std::string& codigoError,
                          int linea, const std::string& textoMensaje, int columna)
     : severidad(nivel), codigo(codigoError),
@@ -34,11 +29,6 @@ Diagnostico Diagnostico::crearAdvertencia(const std::string& codigoError, int li
     return Diagnostico(SeveridadDiagnostico::Advertencia, codigoError, linea, mensaje, columna);
 }
 
-Diagnostico Diagnostico::crearInformacion(const std::string& codigoError, int linea,
-                                          const std::string& mensaje, int columna) {
-    return Diagnostico(SeveridadDiagnostico::Informacion, codigoError, linea, mensaje, columna);
-}
-
 std::string Diagnostico::formatear() const {
     std::string encabezado = "linea " + std::to_string(numeroLinea);
     if (numeroColumna > 0) {
@@ -48,9 +38,6 @@ std::string Diagnostico::formatear() const {
     std::string resultado = encabezado + ": [" + codigo + "] " +
                             severidadDiagnosticoATexto(severidad) + ": " + mensaje;
     return resultado;
-}
-
-GestorDiagnosticos::GestorDiagnosticos() {
 }
 
 void GestorDiagnosticos::agregar(const Diagnostico& diagnostico) {
@@ -65,11 +52,6 @@ void GestorDiagnosticos::agregarError(const std::string& codigo, int linea,
 void GestorDiagnosticos::agregarAdvertencia(const std::string& codigo, int linea,
                                             const std::string& mensaje, int columna) {
     listaDiagnosticos.push_back(Diagnostico::crearAdvertencia(codigo, linea, mensaje, columna));
-}
-
-void GestorDiagnosticos::agregarInformacion(const std::string& codigo, int linea,
-                                            const std::string& mensaje, int columna) {
-    listaDiagnosticos.push_back(Diagnostico::crearInformacion(codigo, linea, mensaje, columna));
 }
 
 bool GestorDiagnosticos::tieneErrores() const {
@@ -115,10 +97,4 @@ const std::vector<Diagnostico>& GestorDiagnosticos::obtenerTodos() const {
 
 void GestorDiagnosticos::limpiar() {
     listaDiagnosticos.clear();
-}
-
-void GestorDiagnosticos::imprimir(std::ostream& salida) const {
-    for (const auto& diagnostico : listaDiagnosticos) {
-        salida << diagnostico.formatear() << "\n";
-    }
 }
