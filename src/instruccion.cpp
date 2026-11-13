@@ -1,106 +1,51 @@
 #include "instruccion.hpp"
 #include <stdexcept>
 
+struct NombreOperacion {
+    CodigoOperacion codigo;
+    std::string mnemonico;
+};
+
+// Unica lista de mnemonicos x86-64 reconocidos: sirve para leerlos del texto y para escribirlos.
+static const std::vector<NombreOperacion> kNombresOperacion = {
+    {CodigoOperacion::Mov, "mov"},
+    {CodigoOperacion::Add, "add"},
+    {CodigoOperacion::Sub, "sub"},
+    {CodigoOperacion::And, "and"},
+    {CodigoOperacion::Or, "or"},
+    {CodigoOperacion::Xor, "xor"},
+    {CodigoOperacion::Cmp, "cmp"},
+    {CodigoOperacion::Jmp, "jmp"},
+    {CodigoOperacion::Je, "je"},
+    {CodigoOperacion::Jne, "jne"},
+    {CodigoOperacion::Jl, "jl"},
+    {CodigoOperacion::Jle, "jle"},
+    {CodigoOperacion::Jg, "jg"},
+    {CodigoOperacion::Jge, "jge"},
+    {CodigoOperacion::Push, "push"},
+    {CodigoOperacion::Pop, "pop"},
+    {CodigoOperacion::Call, "call"},
+    {CodigoOperacion::Ret, "ret"}
+};
+
 std::string codigoOperacionATexto(CodigoOperacion codigo) {
-    switch (codigo) {
-        case CodigoOperacion::Etiqueta:
-            return "etiqueta";
-        case CodigoOperacion::Mov:
-            return "mov";
-        case CodigoOperacion::Add:
-            return "add";
-        case CodigoOperacion::Sub:
-            return "sub";
-        case CodigoOperacion::And:
-            return "and";
-        case CodigoOperacion::Or:
-            return "or";
-        case CodigoOperacion::Xor:
-            return "xor";
-        case CodigoOperacion::Cmp:
-            return "cmp";
-        case CodigoOperacion::Jmp:
-            return "jmp";
-        case CodigoOperacion::Je:
-            return "je";
-        case CodigoOperacion::Jne:
-            return "jne";
-        case CodigoOperacion::Jl:
-            return "jl";
-        case CodigoOperacion::Jle:
-            return "jle";
-        case CodigoOperacion::Jg:
-            return "jg";
-        case CodigoOperacion::Jge:
-            return "jge";
-        case CodigoOperacion::Push:
-            return "push";
-        case CodigoOperacion::Pop:
-            return "pop";
-        case CodigoOperacion::Call:
-            return "call";
-        case CodigoOperacion::Ret:
-            return "ret";
-        case CodigoOperacion::Desconocido:
-        default:
-            return "desconocido";
+    // Una etiqueta no es un mnemonico: no figura en la tabla para que "etiqueta" no se lea como instruccion.
+    if (codigo == CodigoOperacion::Etiqueta) {
+        return "etiqueta";
     }
+    for (const NombreOperacion& nombre : kNombresOperacion) {
+        if (nombre.codigo == codigo) {
+            return nombre.mnemonico;
+        }
+    }
+    return "desconocido";
 }
 
 CodigoOperacion textoACodigoOperacion(const std::string& texto) {
-    if (texto == "mov") {
-        return CodigoOperacion::Mov;
-    }
-    if (texto == "add") {
-        return CodigoOperacion::Add;
-    }
-    if (texto == "sub") {
-        return CodigoOperacion::Sub;
-    }
-    if (texto == "and") {
-        return CodigoOperacion::And;
-    }
-    if (texto == "or") {
-        return CodigoOperacion::Or;
-    }
-    if (texto == "xor") {
-        return CodigoOperacion::Xor;
-    }
-    if (texto == "cmp") {
-        return CodigoOperacion::Cmp;
-    }
-    if (texto == "jmp") {
-        return CodigoOperacion::Jmp;
-    }
-    if (texto == "je") {
-        return CodigoOperacion::Je;
-    }
-    if (texto == "jne") {
-        return CodigoOperacion::Jne;
-    }
-    if (texto == "jl") {
-        return CodigoOperacion::Jl;
-    }
-    if (texto == "jle") {
-        return CodigoOperacion::Jle;
-    }
-    if (texto == "jg") {
-        return CodigoOperacion::Jg;
-    }
-    if (texto == "jge") {
-        return CodigoOperacion::Jge;
-    }
-    if (texto == "push") {
-        return CodigoOperacion::Push;
-    }
-    if (texto == "pop") {
-        return CodigoOperacion::Pop;
-    }
-    if (texto == "call") {
-        return CodigoOperacion::Call;
-    }
-    if (texto == "ret") {
-        return CodigoOperacion::Ret;
+    for (const NombreOperacion& nombre : kNombresOperacion) {
+        if (nombre.mnemonico == texto) {
+            return nombre.codigo;
+        }
     }
     return CodigoOperacion::Desconocido;
 }
