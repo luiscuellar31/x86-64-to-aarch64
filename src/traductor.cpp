@@ -33,57 +33,40 @@ static InstruccionAArch64 traducirRetorno(const Instruccion& instruccion, MapeoT
     return instruccionDestino;
 }
 
-static InstruccionAArch64 traducirSalto(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+// Una fila por salto: el mnemonico x86-64, su equivalente AArch64 y la regla didactica.
+struct ReglaSalto {
+    CodigoOperacion saltoX86;
+    CodigoOperacionAArch64 saltoAArch64;
+    std::string reglaId;
+    std::string explicacion;
+};
+
+static const std::vector<ReglaSalto> kReglasSalto = {
+    {CodigoOperacion::Jmp, CodigoOperacionAArch64::B, "JUMP_UNCOND",
+     "Salto incondicional relativo; se traduce a 'b' (branch) en AArch64."},
+    {CodigoOperacion::Je, CodigoOperacionAArch64::BEq, "JUMP_COND_EQ",
+     "Salto condicional por igualdad / cero (ZF=1); se traduce a 'b.eq' en AArch64."},
+    {CodigoOperacion::Jne, CodigoOperacionAArch64::BNe, "JUMP_COND_NE",
+     "Salto condicional por no igualdad / no cero (ZF=0); se traduce a 'b.ne' en AArch64."},
+    {CodigoOperacion::Jl, CodigoOperacionAArch64::BLt, "JUMP_COND_LT",
+     "Salto condicional si menor con signo (SF != OF); se traduce a 'b.lt' en AArch64."},
+    {CodigoOperacion::Jle, CodigoOperacionAArch64::BLe, "JUMP_COND_LE",
+     "Salto condicional si menor o igual con signo (ZF=1 o SF != OF); se traduce a 'b.le' en AArch64."},
+    {CodigoOperacion::Jg, CodigoOperacionAArch64::BGt, "JUMP_COND_GT",
+     "Salto condicional si mayor con signo (ZF=0 y SF == OF); se traduce a 'b.gt' en AArch64."},
+    {CodigoOperacion::Jge, CodigoOperacionAArch64::BGe, "JUMP_COND_GE",
+     "Salto condicional si mayor o igual con signo (SF == OF); se traduce a 'b.ge' en AArch64."}
+};
+
+static InstruccionAArch64 traducirSalto(const Instruccion& instruccion, const ReglaSalto& regla,
+                                        MapeoTraduccion& mapeoSalida) {
     std::string etiquetaDestino = instruccion.operando(0).valor;
-    CodigoOperacionAArch64 codigoOperacionDestino = CodigoOperacionAArch64::B;
-    std::string reglaId = "JUMP_UNCOND";
-    std::string explicacion = "Salto incondicional relativo; se traduce a 'b' (branch) en AArch64.";
 
-    switch (instruccion.codigoOperacion) {
-        case CodigoOperacion::Jmp:
-            codigoOperacionDestino = CodigoOperacionAArch64::B;
-            reglaId = "JUMP_UNCOND";
-            explicacion = "Salto incondicional relativo; se traduce a 'b' (branch) en AArch64.";
-            break;
-        case CodigoOperacion::Je:
-            codigoOperacionDestino = CodigoOperacionAArch64::BEq;
-            reglaId = "JUMP_COND_EQ";
-            explicacion = "Salto condicional por igualdad / cero (ZF=1); se traduce a 'b.eq' en AArch64.";
-            break;
-        case CodigoOperacion::Jne:
-            codigoOperacionDestino = CodigoOperacionAArch64::BNe;
-            reglaId = "JUMP_COND_NE";
-            explicacion = "Salto condicional por no igualdad / no cero (ZF=0); se traduce a 'b.ne' en AArch64.";
-            break;
-        case CodigoOperacion::Jl:
-            codigoOperacionDestino = CodigoOperacionAArch64::BLt;
-            reglaId = "JUMP_COND_LT";
-            explicacion = "Salto condicional si menor con signo (SF != OF); se traduce a 'b.lt' en AArch64.";
-            break;
-        case CodigoOperacion::Jle:
-            codigoOperacionDestino = CodigoOperacionAArch64::BLe;
-            reglaId = "JUMP_COND_LE";
-            explicacion = "Salto condicional si menor o igual con signo (ZF=1 o SF != OF); se traduce a 'b.le' en AArch64.";
-            break;
-        case CodigoOperacion::Jg:
-            codigoOperacionDestino = CodigoOperacionAArch64::BGt;
-            reglaId = "JUMP_COND_GT";
-            explicacion = "Salto condicional si mayor con signo (ZF=0 y SF == OF); se traduce a 'b.gt' en AArch64.";
-            break;
-        case CodigoOperacion::Jge:
-            codigoOperacionDestino = CodigoOperacionAArch64::BGe;
-            reglaId = "JUMP_COND_GE";
-            explicacion = "Salto condicional si mayor o igual con signo (SF == OF); se traduce a 'b.ge' en AArch64.";
-            break;
-        default:
-            break;
-    }
-
-    InstruccionAArch64 instruccionDestino(codigoOperacionDestino, instruccion.numeroLinea);
+    InstruccionAArch64 instruccionDestino(regla.saltoAArch64, instruccion.numeroLinea);
     instruccionDestino.agregarOperando(OperandoAArch64::crearEtiqueta(etiquetaDestino));
 
-    mapeoSalida.reglaId = reglaId;
-    mapeoSalida.explicacionCorta = explicacion;
+    mapeoSalida.reglaId = regla.reglaId;
+    mapeoSalida.explicacionCorta = regla.explicacion;
     mapeoSalida.codigoOrigen = codigoOperacionATexto(instruccion.codigoOperacion) + " " + etiquetaDestino;
     return instruccionDestino;
 }
@@ -177,17 +160,44 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
     return instruccionDestino;
 }
 
-static InstruccionAArch64 traducirSuma(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+// Una fila por operacion de dos operandos de x86-64 que en AArch64 se escribe con tres.
+// Cada fila tiene dos reglas: fuente en registro y fuente inmediata.
+struct ReglaOperacionBinaria {
+    CodigoOperacion operacionX86;
+    CodigoOperacionAArch64 operacionAArch64;
+    std::string reglaConRegistro;
+    std::string explicacionConRegistro;
+    std::string reglaConInmediato;
+    std::string explicacionConInmediato;
+};
+
+static const std::vector<ReglaOperacionBinaria> kReglasBinarias = {
+    {CodigoOperacion::Add, CodigoOperacionAArch64::Add,
+     "ARITH_ADD_REG", "x86-64 usa destino destructivo de 2 operandos; AArch64 requiere tres operandos explicitos (destino, fuente1, fuente2).",
+     "ARITH_ADD_IMM", "Suma inmediata con tres operandos explicitos en AArch64."},
+    {CodigoOperacion::Sub, CodigoOperacionAArch64::Sub,
+     "ARITH_SUB_REG", "Resta de registros con tres operandos explicitos en AArch64 (destino = fuente1 - fuente2).",
+     "ARITH_SUB_IMM", "Resta de constante inmediata con tres operandos explicitos en AArch64."},
+    {CodigoOperacion::And, CodigoOperacionAArch64::And,
+     "LOGIC_AND_REG", "Operacion logica AND bit a bit con tres operandos explicitos en AArch64.",
+     "LOGIC_AND_IMM", "Operacion logica AND bit a bit con constante inmediata en AArch64."},
+    {CodigoOperacion::Or, CodigoOperacionAArch64::Orr,
+     "LOGIC_OR_REG", "Operacion logica OR inclusiva bit a bit; en AArch64 el mnemonico es 'orr' con tres operandos explicitos.",
+     "LOGIC_OR_IMM", "Operacion logica OR inclusiva con constante inmediata; en AArch64 el mnemonico es 'orr'."},
+    {CodigoOperacion::Xor, CodigoOperacionAArch64::Eor,
+     "LOGIC_XOR_REG", "Operacion logica XOR (OR exclusiva); en AArch64 el mnemonico es 'eor' con tres operandos explicitos.",
+     "LOGIC_XOR_IMM", "Operacion logica XOR con constante inmediata; en AArch64 el mnemonico es 'eor'."}
+};
+
+static InstruccionAArch64 traducirOperacionBinaria(const Instruccion& instruccion, const ReglaOperacionBinaria& regla,
+                                                   MapeoTraduccion& mapeoSalida) {
     const Operando& operandoDestino = instruccion.operando(0);
     const Operando& operandoFuente = instruccion.operando(1);
     std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
+    std::string registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
 
-    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Add, instruccion.numeroLinea);
-    // En AArch64: add destino, fuente1, fuente2
+    InstruccionAArch64 instruccionDestino(regla.operacionAArch64, instruccion.numeroLinea);
+    // En AArch64: operacion destino, fuente1, fuente2. El destino de x86-64 es tambien la primera fuente.
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
 
@@ -195,136 +205,17 @@ static InstruccionAArch64 traducirSuma(const Instruccion& instruccion, MapeoTrad
         std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
 
-        mapeoSalida.reglaId = "ARITH_ADD_REG";
-        mapeoSalida.explicacionCorta = "x86-64 usa destino destructivo de 2 operandos; AArch64 requiere tres operandos explicitos (destino, fuente1, fuente2).";
+        mapeoSalida.reglaId = regla.reglaConRegistro;
+        mapeoSalida.explicacionCorta = regla.explicacionConRegistro;
     } else {
         instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
-        mapeoSalida.reglaId = "ARITH_ADD_IMM";
-        mapeoSalida.explicacionCorta = "Suma inmediata con tres operandos explicitos en AArch64.";
+        mapeoSalida.reglaId = regla.reglaConInmediato;
+        mapeoSalida.explicacionCorta = regla.explicacionConInmediato;
     }
 
-    mapeoSalida.codigoOrigen = "add " + registroDestinoX86 + ", " + operandoFuente.valor;
-    return instruccionDestino;
-}
-
-static InstruccionAArch64 traducirResta(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
-    const Operando& operandoDestino = instruccion.operando(0);
-    const Operando& operandoFuente = instruccion.operando(1);
-    std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
-
-    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Sub, instruccion.numeroLinea);
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-
-    if (operandoFuente.esRegistro()) {
-        std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
-        instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
-
-        mapeoSalida.reglaId = "ARITH_SUB_REG";
-        mapeoSalida.explicacionCorta = "Resta de registros con tres operandos explicitos en AArch64 (destino = fuente1 - fuente2).";
-    } else {
-        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
-
-        mapeoSalida.reglaId = "ARITH_SUB_IMM";
-        mapeoSalida.explicacionCorta = "Resta de constante inmediata con tres operandos explicitos en AArch64.";
-    }
-
-    mapeoSalida.codigoOrigen = "sub " + registroDestinoX86 + ", " + operandoFuente.valor;
-    return instruccionDestino;
-}
-
-static InstruccionAArch64 traducirAnd(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
-    const Operando& operandoDestino = instruccion.operando(0);
-    const Operando& operandoFuente = instruccion.operando(1);
-    std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
-
-    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::And, instruccion.numeroLinea);
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-
-    if (operandoFuente.esRegistro()) {
-        std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
-        instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
-
-        mapeoSalida.reglaId = "LOGIC_AND_REG";
-        mapeoSalida.explicacionCorta = "Operacion logica AND bit a bit con tres operandos explicitos en AArch64.";
-    } else {
-        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
-
-        mapeoSalida.reglaId = "LOGIC_AND_IMM";
-        mapeoSalida.explicacionCorta = "Operacion logica AND bit a bit con constante inmediata en AArch64.";
-    }
-
-    mapeoSalida.codigoOrigen = "and " + registroDestinoX86 + ", " + operandoFuente.valor;
-    return instruccionDestino;
-}
-
-static InstruccionAArch64 traducirOr(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
-    const Operando& operandoDestino = instruccion.operando(0);
-    const Operando& operandoFuente = instruccion.operando(1);
-    std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
-
-    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Orr, instruccion.numeroLinea);
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-
-    if (operandoFuente.esRegistro()) {
-        std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
-        instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
-
-        mapeoSalida.reglaId = "LOGIC_OR_REG";
-        mapeoSalida.explicacionCorta = "Operacion logica OR inclusiva bit a bit; en AArch64 el mnemonico es 'orr' con tres operandos explicitos.";
-    } else {
-        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
-
-        mapeoSalida.reglaId = "LOGIC_OR_IMM";
-        mapeoSalida.explicacionCorta = "Operacion logica OR inclusiva con constante inmediata; en AArch64 el mnemonico es 'orr'.";
-    }
-
-    mapeoSalida.codigoOrigen = "or " + registroDestinoX86 + ", " + operandoFuente.valor;
-    return instruccionDestino;
-}
-
-static InstruccionAArch64 traducirXor(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
-    const Operando& operandoDestino = instruccion.operando(0);
-    const Operando& operandoFuente = instruccion.operando(1);
-    std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
-
-    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Eor, instruccion.numeroLinea);
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-
-    if (operandoFuente.esRegistro()) {
-        std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
-        instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
-
-        mapeoSalida.reglaId = "LOGIC_XOR_REG";
-        mapeoSalida.explicacionCorta = "Operacion logica XOR (OR exclusiva); en AArch64 el mnemonico es 'eor' con tres operandos explicitos.";
-    } else {
-        instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
-
-        mapeoSalida.reglaId = "LOGIC_XOR_IMM";
-        mapeoSalida.explicacionCorta = "Operacion logica XOR con constante inmediata; en AArch64 el mnemonico es 'eor'.";
-    }
-
-    mapeoSalida.codigoOrigen = "xor " + registroDestinoX86 + ", " + operandoFuente.valor;
+    mapeoSalida.codigoOrigen = codigoOperacionATexto(instruccion.codigoOperacion) + " " +
+                               registroDestinoX86 + ", " + operandoFuente.valor;
     return instruccionDestino;
 }
 
@@ -332,10 +223,7 @@ static InstruccionAArch64 traducirComparacion(const Instruccion& instruccion, Ma
     const Operando& operandoDestino = instruccion.operando(0);
     const Operando& operandoFuente = instruccion.operando(1);
     std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
+    std::string registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
 
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Cmp, instruccion.numeroLinea);
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
@@ -376,35 +264,28 @@ static std::vector<InstruccionAArch64> traducirLlamada(const Instruccion& instru
 }
 
 static InstruccionAArch64 traducirInstruccionBase(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+    for (const ReglaOperacionBinaria& regla : kReglasBinarias) {
+        if (regla.operacionX86 == instruccion.codigoOperacion) {
+            return traducirOperacionBinaria(instruccion, regla, mapeoSalida);
+        }
+    }
+    for (const ReglaSalto& regla : kReglasSalto) {
+        if (regla.saltoX86 == instruccion.codigoOperacion) {
+            return traducirSalto(instruccion, regla, mapeoSalida);
+        }
+    }
+
     switch (instruccion.codigoOperacion) {
         case CodigoOperacion::Etiqueta:
             return traducirEtiqueta(instruccion, mapeoSalida);
         case CodigoOperacion::Ret:
             return traducirRetorno(instruccion, mapeoSalida);
-        case CodigoOperacion::Jmp:
-        case CodigoOperacion::Je:
-        case CodigoOperacion::Jne:
-        case CodigoOperacion::Jl:
-        case CodigoOperacion::Jle:
-        case CodigoOperacion::Jg:
-        case CodigoOperacion::Jge:
-            return traducirSalto(instruccion, mapeoSalida);
         case CodigoOperacion::Push:
             return traducirPush(instruccion, mapeoSalida);
         case CodigoOperacion::Pop:
             return traducirPop(instruccion, mapeoSalida);
         case CodigoOperacion::Mov:
             return traducirMovimiento(instruccion, mapeoSalida);
-        case CodigoOperacion::Add:
-            return traducirSuma(instruccion, mapeoSalida);
-        case CodigoOperacion::Sub:
-            return traducirResta(instruccion, mapeoSalida);
-        case CodigoOperacion::And:
-            return traducirAnd(instruccion, mapeoSalida);
-        case CodigoOperacion::Or:
-            return traducirOr(instruccion, mapeoSalida);
-        case CodigoOperacion::Xor:
-            return traducirXor(instruccion, mapeoSalida);
         case CodigoOperacion::Cmp:
             return traducirComparacion(instruccion, mapeoSalida);
         default:
