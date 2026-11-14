@@ -14,13 +14,40 @@ static OperandoAArch64 crearInmediatoDestino(const Operando& inmediatoOrigen) {
     return OperandoAArch64::crearInmediato(inmediatoOrigen.valorNumerico);
 }
 
+// Texto x86-64 de la instruccion tal como se muestra en los mapeos: "etiqueta: mnemonico op1, op2".
+static std::string textoOrigenX86(const Instruccion& instruccion) {
+    if (instruccion.esEtiquetaPura()) {
+        return instruccion.etiqueta + ":";
+    }
+
+    std::string texto = codigoOperacionATexto(instruccion.codigoOperacion);
+    for (size_t indice = 0; indice < instruccion.cantidadOperandos(); ++indice) {
+        if (indice == 0) {
+            texto += " ";
+        } else {
+            texto += ", ";
+        }
+
+        const Operando& operando = instruccion.operando(indice);
+        if (operando.esMemoria()) {
+            texto += operando.memoria.aTexto();
+        } else {
+            texto += operando.valor;
+        }
+    }
+
+    if (instruccion.tieneEtiqueta()) {
+        texto = instruccion.etiqueta + ": " + texto;
+    }
+    return texto;
+}
+
 static InstruccionAArch64 traducirEtiqueta(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Etiqueta, instruccion.numeroLinea);
     instruccionDestino.etiqueta = instruccion.etiqueta;
 
     mapeoSalida.reglaId = "ETIQUETA";
     mapeoSalida.explicacionCorta = "Definicion de etiqueta simbolica.";
-    mapeoSalida.codigoOrigen = instruccion.etiqueta + ":";
     return instruccionDestino;
 }
 
@@ -29,7 +56,6 @@ static InstruccionAArch64 traducirRetorno(const Instruccion& instruccion, MapeoT
 
     mapeoSalida.reglaId = "RET_SIMPLE";
     mapeoSalida.explicacionCorta = "Retorno de funcion; en AArch64 bifurca a la direccion guardada en link register (x30/lr).";
-    mapeoSalida.codigoOrigen = "ret";
     return instruccionDestino;
 }
 
@@ -67,7 +93,6 @@ static InstruccionAArch64 traducirSalto(const Instruccion& instruccion, const Re
 
     mapeoSalida.reglaId = regla.reglaId;
     mapeoSalida.explicacionCorta = regla.explicacion;
-    mapeoSalida.codigoOrigen = codigoOperacionATexto(instruccion.codigoOperacion) + " " + etiquetaDestino;
     return instruccionDestino;
 }
 
@@ -81,7 +106,6 @@ static InstruccionAArch64 traducirPush(const Instruccion& instruccion, MapeoTrad
 
     mapeoSalida.reglaId = "STACK_PUSH_REG";
     mapeoSalida.explicacionCorta = "En AArch64 no existe instruccion 'push'; se traduce a 'str " + registroAArch64 + ", [sp, #-16]!' con pre-indexado para preservar la alineacion de 16 bytes de AAPCS64.";
-    mapeoSalida.codigoOrigen = "push " + registroX86;
     return instruccionDestino;
 }
 
@@ -95,7 +119,6 @@ static InstruccionAArch64 traducirPop(const Instruccion& instruccion, MapeoTradu
 
     mapeoSalida.reglaId = "STACK_POP_REG";
     mapeoSalida.explicacionCorta = "En AArch64 no existe instruccion 'pop'; se traduce a 'ldr " + registroAArch64 + ", [sp], #16' con post-indexado restaurando el registro y el puntero de pila alineado.";
-    mapeoSalida.codigoOrigen = "pop " + registroX86;
     return instruccionDestino;
 }
 
@@ -118,7 +141,6 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
 
         mapeoSalida.reglaId = "MEM_LOAD_STACK";
         mapeoSalida.explicacionCorta = "Carga de memoria local del stack a registro (ldr) con direccion base " + registroBaseAArch64 + ".";
-        mapeoSalida.codigoOrigen = "mov " + registroDestinoX86 + ", " + operandoFuente.memoria.aTexto();
         return instruccionDestino;
     }
 
@@ -135,7 +157,6 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
 
         mapeoSalida.reglaId = "MEM_STORE_STACK";
         mapeoSalida.explicacionCorta = "Almacenamiento de registro a memoria local del stack (str) con direccion base " + registroBaseAArch64 + ".";
-        mapeoSalida.codigoOrigen = "mov " + operandoDestino.memoria.aTexto() + ", " + registroFuenteX86;
         return instruccionDestino;
     }
 
@@ -156,7 +177,6 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
         mapeoSalida.explicacionCorta = "Carga de constante inmediata en registro de 64 bits.";
     }
 
-    mapeoSalida.codigoOrigen = "mov " + registroDestinoX86 + ", " + operandoFuente.valor;
     return instruccionDestino;
 }
 
@@ -214,8 +234,6 @@ static InstruccionAArch64 traducirOperacionBinaria(const Instruccion& instruccio
         mapeoSalida.explicacionCorta = regla.explicacionConInmediato;
     }
 
-    mapeoSalida.codigoOrigen = codigoOperacionATexto(instruccion.codigoOperacion) + " " +
-                               registroDestinoX86 + ", " + operandoFuente.valor;
     return instruccionDestino;
 }
 
@@ -241,7 +259,6 @@ static InstruccionAArch64 traducirComparacion(const Instruccion& instruccion, Ma
         mapeoSalida.explicacionCorta = "Comparacion de registro con constante inmediata; en AArch64 actualiza flags NZCV descartando el resultado.";
     }
 
-    mapeoSalida.codigoOrigen = "cmp " + registroDestinoX86 + ", " + operandoFuente.valor;
     return instruccionDestino;
 }
 
@@ -259,7 +276,6 @@ static std::vector<InstruccionAArch64> traducirLlamada(const Instruccion& instru
 
     mapeoSalida.reglaId = "CALL_DIRECT";
     mapeoSalida.explicacionCorta = "Guarda x30 en un bloque de 16 bytes antes de bl y lo restaura al volver; conserva el retorno del llamante y la alineacion previa de sp.";
-    mapeoSalida.codigoOrigen = "call " + instruccion.operando(0).valor;
     return {guardarEnlace, llamada, restaurarEnlace};
 }
 
@@ -297,6 +313,7 @@ static InstruccionAArch64 traducirInstruccionBase(const Instruccion& instruccion
 
 std::vector<InstruccionAArch64> Traductor::traducirInstruccion(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
     mapeoSalida.lineaOrigenX86 = instruccion.numeroLinea;
+    mapeoSalida.codigoOrigen = textoOrigenX86(instruccion);
     std::vector<InstruccionAArch64> secuencia;
     if (instruccion.esLlamada()) {
         secuencia = traducirLlamada(instruccion, mapeoSalida);
@@ -307,7 +324,6 @@ std::vector<InstruccionAArch64> Traductor::traducirInstruccion(const Instruccion
     // Una etiqueta en call debe apuntar al guardado del enlace, antes de bl.
     if (instruccion.tieneEtiqueta() && !instruccion.esEtiquetaPura()) {
         secuencia.front().etiqueta = instruccion.etiqueta;
-        mapeoSalida.codigoOrigen = instruccion.etiqueta + ": " + mapeoSalida.codigoOrigen;
     }
 
     mapeoSalida.codigoDestino.clear();
