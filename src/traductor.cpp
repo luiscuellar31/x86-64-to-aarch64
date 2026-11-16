@@ -4,6 +4,10 @@
 #include "tabla_registros.hpp"
 #include <sstream>
 
+// push, pop y call mueven sp en bloques de 16 bytes y no de 8 como x86-64:
+// AArch64 exige que sp este alineado a 16 bytes cada vez que se usa para acceder a memoria.
+static const int64_t kBytesBloquePila = 16;
+
 // El texto del literal no se copia a la salida: el ensamblador AArch64 leeria "010" como octal.
 // Se emite su valor, en hexadecimal cuando el programa de origen lo escribio asi.
 static OperandoAArch64 crearInmediatoDestino(const Operando& inmediatoOrigen) {
@@ -115,7 +119,7 @@ static ReglaAplicada traducirPush(const Instruccion& instruccion) {
     std::string registroAArch64 = obtenerEquivalenteAArch64(registroX86);
 
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroAArch64));
-    instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria("sp", -16, ModoIndexadoAArch64::PreIndexado));
+    instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria("sp", -kBytesBloquePila, ModoIndexadoAArch64::PreIndexado));
 
     reglaAplicada.reglaId = "STACK_PUSH_REG";
     reglaAplicada.explicacion = "En AArch64 no existe instruccion 'push'; se traduce a 'str " + registroAArch64 + ", [sp, #-16]!' con pre-indexado para preservar la alineacion de 16 bytes de AAPCS64.";
@@ -130,7 +134,7 @@ static ReglaAplicada traducirPop(const Instruccion& instruccion) {
     std::string registroAArch64 = obtenerEquivalenteAArch64(registroX86);
 
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroAArch64));
-    instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria("sp", 16, ModoIndexadoAArch64::PostIndexado));
+    instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria("sp", kBytesBloquePila, ModoIndexadoAArch64::PostIndexado));
 
     reglaAplicada.reglaId = "STACK_POP_REG";
     reglaAplicada.explicacion = "En AArch64 no existe instruccion 'pop'; se traduce a 'ldr " + registroAArch64 + ", [sp], #16' con post-indexado restaurando el registro y el puntero de pila alineado.";
@@ -304,14 +308,14 @@ static ReglaAplicada traducirLlamada(const Instruccion& instruccion) {
     ReglaAplicada reglaAplicada;
     InstruccionAArch64 guardarEnlace(CodigoOperacionAArch64::Str, instruccion.numeroLinea);
     guardarEnlace.agregarOperando(OperandoAArch64::crearRegistro("x30"));
-    guardarEnlace.agregarOperando(OperandoAArch64::crearMemoria("sp", -16, ModoIndexadoAArch64::PreIndexado));
+    guardarEnlace.agregarOperando(OperandoAArch64::crearMemoria("sp", -kBytesBloquePila, ModoIndexadoAArch64::PreIndexado));
 
     InstruccionAArch64 llamada(CodigoOperacionAArch64::Bl, instruccion.numeroLinea);
     llamada.agregarOperando(OperandoAArch64::crearEtiqueta(instruccion.operando(0).valor));
 
     InstruccionAArch64 restaurarEnlace(CodigoOperacionAArch64::Ldr, instruccion.numeroLinea);
     restaurarEnlace.agregarOperando(OperandoAArch64::crearRegistro("x30"));
-    restaurarEnlace.agregarOperando(OperandoAArch64::crearMemoria("sp", 16, ModoIndexadoAArch64::PostIndexado));
+    restaurarEnlace.agregarOperando(OperandoAArch64::crearMemoria("sp", kBytesBloquePila, ModoIndexadoAArch64::PostIndexado));
 
     reglaAplicada.reglaId = "CALL_DIRECT";
     reglaAplicada.explicacion = "Guarda x30 en un bloque de 16 bytes antes de bl y lo restaura al volver; conserva el retorno del llamante y la alineacion previa de sp.";
