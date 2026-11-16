@@ -42,21 +42,32 @@ static std::string textoOrigenX86(const Instruccion& instruccion) {
     return texto;
 }
 
-static InstruccionAArch64 traducirEtiqueta(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+// Resultado de aplicar una regla de traduccion: las instrucciones AArch64 emitidas y su justificacion didactica.
+struct ReglaAplicada {
+    std::vector<InstruccionAArch64> instrucciones;
+    std::string reglaId;
+    std::string explicacion;
+};
+
+static ReglaAplicada traducirEtiqueta(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Etiqueta, instruccion.numeroLinea);
     instruccionDestino.etiqueta = instruccion.etiqueta;
 
-    mapeoSalida.reglaId = "ETIQUETA";
-    mapeoSalida.explicacionCorta = "Definicion de etiqueta simbolica.";
-    return instruccionDestino;
+    reglaAplicada.reglaId = "ETIQUETA";
+    reglaAplicada.explicacion = "Definicion de etiqueta simbolica.";
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
-static InstruccionAArch64 traducirRetorno(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirRetorno(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Ret, instruccion.numeroLinea);
 
-    mapeoSalida.reglaId = "RET_SIMPLE";
-    mapeoSalida.explicacionCorta = "Retorno de funcion; en AArch64 bifurca a la direccion guardada en link register (x30/lr).";
-    return instruccionDestino;
+    reglaAplicada.reglaId = "RET_SIMPLE";
+    reglaAplicada.explicacion = "Retorno de funcion; en AArch64 bifurca a la direccion guardada en link register (x30/lr).";
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
 // Una fila por salto: el mnemonico x86-64, su equivalente AArch64 y la regla didactica.
@@ -84,19 +95,21 @@ static const std::vector<ReglaSalto> kReglasSalto = {
      "Salto condicional si mayor o igual con signo (SF == OF); se traduce a 'b.ge' en AArch64."}
 };
 
-static InstruccionAArch64 traducirSalto(const Instruccion& instruccion, const ReglaSalto& regla,
-                                        MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirSalto(const Instruccion& instruccion, const ReglaSalto& regla) {
+    ReglaAplicada reglaAplicada;
     std::string etiquetaDestino = instruccion.operando(0).valor;
 
     InstruccionAArch64 instruccionDestino(regla.saltoAArch64, instruccion.numeroLinea);
     instruccionDestino.agregarOperando(OperandoAArch64::crearEtiqueta(etiquetaDestino));
 
-    mapeoSalida.reglaId = regla.reglaId;
-    mapeoSalida.explicacionCorta = regla.explicacion;
-    return instruccionDestino;
+    reglaAplicada.reglaId = regla.reglaId;
+    reglaAplicada.explicacion = regla.explicacion;
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
-static InstruccionAArch64 traducirPush(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirPush(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Str, instruccion.numeroLinea);
     std::string registroX86 = instruccion.operando(0).valor;
     std::string registroAArch64 = obtenerEquivalenteAArch64(registroX86);
@@ -104,12 +117,14 @@ static InstruccionAArch64 traducirPush(const Instruccion& instruccion, MapeoTrad
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroAArch64));
     instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria("sp", -16, ModoIndexadoAArch64::PreIndexado));
 
-    mapeoSalida.reglaId = "STACK_PUSH_REG";
-    mapeoSalida.explicacionCorta = "En AArch64 no existe instruccion 'push'; se traduce a 'str " + registroAArch64 + ", [sp, #-16]!' con pre-indexado para preservar la alineacion de 16 bytes de AAPCS64.";
-    return instruccionDestino;
+    reglaAplicada.reglaId = "STACK_PUSH_REG";
+    reglaAplicada.explicacion = "En AArch64 no existe instruccion 'push'; se traduce a 'str " + registroAArch64 + ", [sp, #-16]!' con pre-indexado para preservar la alineacion de 16 bytes de AAPCS64.";
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
-static InstruccionAArch64 traducirPop(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirPop(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Ldr, instruccion.numeroLinea);
     std::string registroX86 = instruccion.operando(0).valor;
     std::string registroAArch64 = obtenerEquivalenteAArch64(registroX86);
@@ -117,12 +132,14 @@ static InstruccionAArch64 traducirPop(const Instruccion& instruccion, MapeoTradu
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroAArch64));
     instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria("sp", 16, ModoIndexadoAArch64::PostIndexado));
 
-    mapeoSalida.reglaId = "STACK_POP_REG";
-    mapeoSalida.explicacionCorta = "En AArch64 no existe instruccion 'pop'; se traduce a 'ldr " + registroAArch64 + ", [sp], #16' con post-indexado restaurando el registro y el puntero de pila alineado.";
-    return instruccionDestino;
+    reglaAplicada.reglaId = "STACK_POP_REG";
+    reglaAplicada.explicacion = "En AArch64 no existe instruccion 'pop'; se traduce a 'ldr " + registroAArch64 + ", [sp], #16' con post-indexado restaurando el registro y el puntero de pila alineado.";
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
-static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirMovimiento(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     const Operando& operandoDestino = instruccion.operando(0);
     const Operando& operandoFuente = instruccion.operando(1);
     std::string registroDestinoX86 = operandoDestino.valor;
@@ -139,9 +156,10 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
         instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria(registroBaseAArch64, operandoFuente.memoria.desplazamiento));
 
-        mapeoSalida.reglaId = "MEM_LOAD_STACK";
-        mapeoSalida.explicacionCorta = "Carga de memoria local del stack a registro (ldr) con direccion base " + registroBaseAArch64 + ".";
-        return instruccionDestino;
+        reglaAplicada.reglaId = "MEM_LOAD_STACK";
+        reglaAplicada.explicacion = "Carga de memoria local del stack a registro (ldr) con direccion base " + registroBaseAArch64 + ".";
+        reglaAplicada.instrucciones.push_back(instruccionDestino);
+        return reglaAplicada;
     }
 
     if (operandoDestino.esMemoria() && operandoFuente.esRegistro()) {
@@ -155,9 +173,10 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
         instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria(registroBaseAArch64, operandoDestino.memoria.desplazamiento));
 
-        mapeoSalida.reglaId = "MEM_STORE_STACK";
-        mapeoSalida.explicacionCorta = "Almacenamiento de registro a memoria local del stack (str) con direccion base " + registroBaseAArch64 + ".";
-        return instruccionDestino;
+        reglaAplicada.reglaId = "MEM_STORE_STACK";
+        reglaAplicada.explicacion = "Almacenamiento de registro a memoria local del stack (str) con direccion base " + registroBaseAArch64 + ".";
+        reglaAplicada.instrucciones.push_back(instruccionDestino);
+        return reglaAplicada;
     }
 
     // Movimiento a registro (reg <- reg o reg <- imm)
@@ -168,16 +187,17 @@ static InstruccionAArch64 traducirMovimiento(const Instruccion& instruccion, Map
         std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
 
-        mapeoSalida.reglaId = "MOV_REG_REG";
-        mapeoSalida.explicacionCorta = "Copia directa de 64 bits entre registros.";
+        reglaAplicada.reglaId = "MOV_REG_REG";
+        reglaAplicada.explicacion = "Copia directa de 64 bits entre registros.";
     } else {
         instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
-        mapeoSalida.reglaId = "MOV_REG_IMM";
-        mapeoSalida.explicacionCorta = "Carga de constante inmediata en registro de 64 bits.";
+        reglaAplicada.reglaId = "MOV_REG_IMM";
+        reglaAplicada.explicacion = "Carga de constante inmediata en registro de 64 bits.";
     }
 
-    return instruccionDestino;
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
 // Una fila por operacion de dos operandos de x86-64 que en AArch64 se escribe con tres.
@@ -209,8 +229,8 @@ static const std::vector<ReglaOperacionBinaria> kReglasBinarias = {
      "LOGIC_XOR_IMM", "Operacion logica XOR con constante inmediata; en AArch64 el mnemonico es 'eor'."}
 };
 
-static InstruccionAArch64 traducirOperacionBinaria(const Instruccion& instruccion, const ReglaOperacionBinaria& regla,
-                                                   MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirOperacionBinaria(const Instruccion& instruccion, const ReglaOperacionBinaria& regla) {
+    ReglaAplicada reglaAplicada;
     const Operando& operandoDestino = instruccion.operando(0);
     const Operando& operandoFuente = instruccion.operando(1);
     std::string registroDestinoX86 = operandoDestino.valor;
@@ -225,19 +245,21 @@ static InstruccionAArch64 traducirOperacionBinaria(const Instruccion& instruccio
         std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
 
-        mapeoSalida.reglaId = regla.reglaConRegistro;
-        mapeoSalida.explicacionCorta = regla.explicacionConRegistro;
+        reglaAplicada.reglaId = regla.reglaConRegistro;
+        reglaAplicada.explicacion = regla.explicacionConRegistro;
     } else {
         instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
-        mapeoSalida.reglaId = regla.reglaConInmediato;
-        mapeoSalida.explicacionCorta = regla.explicacionConInmediato;
+        reglaAplicada.reglaId = regla.reglaConInmediato;
+        reglaAplicada.explicacion = regla.explicacionConInmediato;
     }
 
-    return instruccionDestino;
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
-static InstruccionAArch64 traducirComparacion(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirComparacion(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     const Operando& operandoDestino = instruccion.operando(0);
     const Operando& operandoFuente = instruccion.operando(1);
     std::string registroDestinoX86 = operandoDestino.valor;
@@ -250,19 +272,21 @@ static InstruccionAArch64 traducirComparacion(const Instruccion& instruccion, Ma
         std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
 
-        mapeoSalida.reglaId = "COND_CMP_REG";
-        mapeoSalida.explicacionCorta = "Comparacion entre registros de 64 bits; en AArch64 es un alias de 'subs xzr, xD, xS' que actualiza flags NZCV.";
+        reglaAplicada.reglaId = "COND_CMP_REG";
+        reglaAplicada.explicacion = "Comparacion entre registros de 64 bits; en AArch64 es un alias de 'subs xzr, xD, xS' que actualiza flags NZCV.";
     } else {
         instruccionDestino.agregarOperando(crearInmediatoDestino(operandoFuente));
 
-        mapeoSalida.reglaId = "COND_CMP_IMM";
-        mapeoSalida.explicacionCorta = "Comparacion de registro con constante inmediata; en AArch64 actualiza flags NZCV descartando el resultado.";
+        reglaAplicada.reglaId = "COND_CMP_IMM";
+        reglaAplicada.explicacion = "Comparacion de registro con constante inmediata; en AArch64 actualiza flags NZCV descartando el resultado.";
     }
 
-    return instruccionDestino;
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    return reglaAplicada;
 }
 
-static std::vector<InstruccionAArch64> traducirLlamada(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada traducirLlamada(const Instruccion& instruccion) {
+    ReglaAplicada reglaAplicada;
     InstruccionAArch64 guardarEnlace(CodigoOperacionAArch64::Str, instruccion.numeroLinea);
     guardarEnlace.agregarOperando(OperandoAArch64::crearRegistro("x30"));
     guardarEnlace.agregarOperando(OperandoAArch64::crearMemoria("sp", -16, ModoIndexadoAArch64::PreIndexado));
@@ -274,66 +298,71 @@ static std::vector<InstruccionAArch64> traducirLlamada(const Instruccion& instru
     restaurarEnlace.agregarOperando(OperandoAArch64::crearRegistro("x30"));
     restaurarEnlace.agregarOperando(OperandoAArch64::crearMemoria("sp", 16, ModoIndexadoAArch64::PostIndexado));
 
-    mapeoSalida.reglaId = "CALL_DIRECT";
-    mapeoSalida.explicacionCorta = "Guarda x30 en un bloque de 16 bytes antes de bl y lo restaura al volver; conserva el retorno del llamante y la alineacion previa de sp.";
-    return {guardarEnlace, llamada, restaurarEnlace};
+    reglaAplicada.reglaId = "CALL_DIRECT";
+    reglaAplicada.explicacion = "Guarda x30 en un bloque de 16 bytes antes de bl y lo restaura al volver; conserva el retorno del llamante y la alineacion previa de sp.";
+    reglaAplicada.instrucciones = {guardarEnlace, llamada, restaurarEnlace};
+    return reglaAplicada;
 }
 
-static InstruccionAArch64 traducirInstruccionBase(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
+static ReglaAplicada aplicarRegla(const Instruccion& instruccion) {
     for (const ReglaOperacionBinaria& regla : kReglasBinarias) {
         if (regla.operacionX86 == instruccion.codigoOperacion) {
-            return traducirOperacionBinaria(instruccion, regla, mapeoSalida);
+            return traducirOperacionBinaria(instruccion, regla);
         }
     }
     for (const ReglaSalto& regla : kReglasSalto) {
         if (regla.saltoX86 == instruccion.codigoOperacion) {
-            return traducirSalto(instruccion, regla, mapeoSalida);
+            return traducirSalto(instruccion, regla);
         }
     }
 
     switch (instruccion.codigoOperacion) {
         case CodigoOperacion::Etiqueta:
-            return traducirEtiqueta(instruccion, mapeoSalida);
+            return traducirEtiqueta(instruccion);
         case CodigoOperacion::Ret:
-            return traducirRetorno(instruccion, mapeoSalida);
+            return traducirRetorno(instruccion);
         case CodigoOperacion::Push:
-            return traducirPush(instruccion, mapeoSalida);
+            return traducirPush(instruccion);
         case CodigoOperacion::Pop:
-            return traducirPop(instruccion, mapeoSalida);
+            return traducirPop(instruccion);
         case CodigoOperacion::Mov:
-            return traducirMovimiento(instruccion, mapeoSalida);
+            return traducirMovimiento(instruccion);
         case CodigoOperacion::Cmp:
-            return traducirComparacion(instruccion, mapeoSalida);
-        default:
-            mapeoSalida.reglaId = "DESCONOCIDO";
-            mapeoSalida.explicacionCorta = "Instruccion no reconocida.";
-            return InstruccionAArch64(CodigoOperacionAArch64::Desconocido, instruccion.numeroLinea);
+            return traducirComparacion(instruccion);
+        case CodigoOperacion::Call:
+            return traducirLlamada(instruccion);
+        default: {
+            ReglaAplicada reglaAplicada;
+            reglaAplicada.instrucciones.push_back(
+                InstruccionAArch64(CodigoOperacionAArch64::Desconocido, instruccion.numeroLinea));
+            reglaAplicada.reglaId = "DESCONOCIDO";
+            reglaAplicada.explicacion = "Instruccion no reconocida.";
+            return reglaAplicada;
+        }
     }
 }
 
 std::vector<InstruccionAArch64> Traductor::traducirInstruccion(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida) {
-    mapeoSalida.lineaOrigenX86 = instruccion.numeroLinea;
-    mapeoSalida.codigoOrigen = textoOrigenX86(instruccion);
-    std::vector<InstruccionAArch64> secuencia;
-    if (instruccion.esLlamada()) {
-        secuencia = traducirLlamada(instruccion, mapeoSalida);
-    } else {
-        secuencia.push_back(traducirInstruccionBase(instruccion, mapeoSalida));
-    }
+    ReglaAplicada reglaAplicada = aplicarRegla(instruccion);
+    std::vector<InstruccionAArch64>& secuencia = reglaAplicada.instrucciones;
 
-    // Una etiqueta en call debe apuntar al guardado del enlace, antes de bl.
+    // La etiqueta acompaña a la primera instruccion; en call debe apuntar al guardado del enlace, antes de bl.
     if (instruccion.tieneEtiqueta() && !instruccion.esEtiquetaPura()) {
         secuencia.front().etiqueta = instruccion.etiqueta;
     }
 
+    mapeoSalida.lineaOrigenX86 = instruccion.numeroLinea;
+    mapeoSalida.reglaId = reglaAplicada.reglaId;
+    mapeoSalida.explicacionCorta = reglaAplicada.explicacion;
+    mapeoSalida.codigoOrigen = textoOrigenX86(instruccion);
     mapeoSalida.codigoDestino.clear();
     for (auto& instruccionDestino : secuencia) {
         if (!mapeoSalida.codigoDestino.empty()) {
             mapeoSalida.codigoDestino += "\n";
         }
         mapeoSalida.codigoDestino += instruccionDestino.emitirTexto();
-        instruccionDestino.reglaId = mapeoSalida.reglaId;
-        instruccionDestino.explicacion = mapeoSalida.explicacionCorta;
+        instruccionDestino.reglaId = reglaAplicada.reglaId;
+        instruccionDestino.explicacion = reglaAplicada.explicacion;
     }
     return secuencia;
 }
