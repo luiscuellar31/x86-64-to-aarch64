@@ -138,51 +138,53 @@ static ReglaAplicada traducirPop(const Instruccion& instruccion) {
     return reglaAplicada;
 }
 
-static ReglaAplicada traducirMovimiento(const Instruccion& instruccion) {
+// mov reg, [base + desplazamiento]  ->  ldr xD, [xN, #desplazamiento]
+static ReglaAplicada traducirCargaDesdeMemoria(const Instruccion& instruccion) {
+    const Operando& operandoDestino = instruccion.operando(0);
+    const OperandoMemoria& memoriaFuente = instruccion.operando(1).memoria;
+    std::string registroDestinoAArch64 = obtenerEquivalenteAArch64(operandoDestino.valor);
+    std::string registroBaseAArch64 = obtenerEquivalenteAArch64(memoriaFuente.registroBase);
+
+    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Ldr, instruccion.numeroLinea);
+    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
+    instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria(registroBaseAArch64, memoriaFuente.desplazamiento));
+
     ReglaAplicada reglaAplicada;
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    reglaAplicada.reglaId = "MEM_LOAD_STACK";
+    reglaAplicada.explicacion = "Carga de memoria local del stack a registro (ldr) con direccion base " + registroBaseAArch64 + ".";
+    return reglaAplicada;
+}
+
+// mov [base + desplazamiento], reg  ->  str xS, [xN, #desplazamiento]
+static ReglaAplicada traducirAlmacenamientoEnMemoria(const Instruccion& instruccion) {
+    const OperandoMemoria& memoriaDestino = instruccion.operando(0).memoria;
+    const Operando& operandoFuente = instruccion.operando(1);
+    std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
+    std::string registroBaseAArch64 = obtenerEquivalenteAArch64(memoriaDestino.registroBase);
+
+    // En str el orden se invierte respecto a x86-64: primero el registro fuente y despues la memoria destino.
+    InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Str, instruccion.numeroLinea);
+    instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
+    instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria(registroBaseAArch64, memoriaDestino.desplazamiento));
+
+    ReglaAplicada reglaAplicada;
+    reglaAplicada.instrucciones.push_back(instruccionDestino);
+    reglaAplicada.reglaId = "MEM_STORE_STACK";
+    reglaAplicada.explicacion = "Almacenamiento de registro a memoria local del stack (str) con direccion base " + registroBaseAArch64 + ".";
+    return reglaAplicada;
+}
+
+// mov reg, reg  ->  mov xD, xS        mov reg, inmediato  ->  mov xD, #inmediato
+static ReglaAplicada traducirMovimientoARegistro(const Instruccion& instruccion) {
     const Operando& operandoDestino = instruccion.operando(0);
     const Operando& operandoFuente = instruccion.operando(1);
-    std::string registroDestinoX86 = operandoDestino.valor;
-    std::string registroDestinoAArch64;
-    if (operandoDestino.esRegistro()) {
-        registroDestinoAArch64 = obtenerEquivalenteAArch64(registroDestinoX86);
-    }
+    std::string registroDestinoAArch64 = obtenerEquivalenteAArch64(operandoDestino.valor);
 
-    if (operandoDestino.esRegistro() && operandoFuente.esMemoria()) {
-        // Carga de memoria a registro: ldr xD, [xN, #offset]
-        InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Ldr, instruccion.numeroLinea);
-        std::string registroBaseAArch64 = obtenerEquivalenteAArch64(operandoFuente.memoria.registroBase);
-
-        instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
-        instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria(registroBaseAArch64, operandoFuente.memoria.desplazamiento));
-
-        reglaAplicada.reglaId = "MEM_LOAD_STACK";
-        reglaAplicada.explicacion = "Carga de memoria local del stack a registro (ldr) con direccion base " + registroBaseAArch64 + ".";
-        reglaAplicada.instrucciones.push_back(instruccionDestino);
-        return reglaAplicada;
-    }
-
-    if (operandoDestino.esMemoria() && operandoFuente.esRegistro()) {
-        // Almacenamiento de registro a memoria: str xS, [xN, #offset]
-        InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Str, instruccion.numeroLinea);
-        std::string registroFuenteX86 = operandoFuente.valor;
-        std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(registroFuenteX86);
-        std::string registroBaseAArch64 = obtenerEquivalenteAArch64(operandoDestino.memoria.registroBase);
-
-        // En AArch64 str, el primer operando es el registro fuente y el segundo es la ubicacion de memoria destino
-        instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
-        instruccionDestino.agregarOperando(OperandoAArch64::crearMemoria(registroBaseAArch64, operandoDestino.memoria.desplazamiento));
-
-        reglaAplicada.reglaId = "MEM_STORE_STACK";
-        reglaAplicada.explicacion = "Almacenamiento de registro a memoria local del stack (str) con direccion base " + registroBaseAArch64 + ".";
-        reglaAplicada.instrucciones.push_back(instruccionDestino);
-        return reglaAplicada;
-    }
-
-    // Movimiento a registro (reg <- reg o reg <- imm)
     InstruccionAArch64 instruccionDestino(CodigoOperacionAArch64::Mov, instruccion.numeroLinea);
     instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroDestinoAArch64));
 
+    ReglaAplicada reglaAplicada;
     if (operandoFuente.esRegistro()) {
         std::string registroFuenteAArch64 = obtenerEquivalenteAArch64(operandoFuente.valor);
         instruccionDestino.agregarOperando(OperandoAArch64::crearRegistro(registroFuenteAArch64));
@@ -198,6 +200,19 @@ static ReglaAplicada traducirMovimiento(const Instruccion& instruccion) {
 
     reglaAplicada.instrucciones.push_back(instruccionDestino);
     return reglaAplicada;
+}
+
+static ReglaAplicada traducirMovimiento(const Instruccion& instruccion) {
+    const Operando& operandoDestino = instruccion.operando(0);
+    const Operando& operandoFuente = instruccion.operando(1);
+
+    if (operandoDestino.esRegistro() && operandoFuente.esMemoria()) {
+        return traducirCargaDesdeMemoria(instruccion);
+    }
+    if (operandoDestino.esMemoria() && operandoFuente.esRegistro()) {
+        return traducirAlmacenamientoEnMemoria(instruccion);
+    }
+    return traducirMovimientoARegistro(instruccion);
 }
 
 // Una fila por operacion de dos operandos de x86-64 que en AArch64 se escribe con tres.
