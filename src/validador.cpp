@@ -125,11 +125,6 @@ static bool validarStack(const Instruccion& instruccion, GestorDiagnosticos& ges
         }
         return validarRegistro64(operando.valor, "el registro", numeroLinea, gestor);
     }
-    if (esSubregistroX86(operando.valor)) {
-        gestor.agregarError(CodigosDiagnostico::kRegistroNoSoportado64Bit, numeroLinea,
-                            "registro '" + operando.valor + "' no soportado en modo solo 64 bits");
-        return false;
-    }
     gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                         "el operando de '" + mnemonico + "' debe ser un registro de 64 bits");
     return false;
@@ -146,11 +141,6 @@ static bool validarDestinoMovimiento(const Operando& destino, int numeroLinea, G
     }
     if (destino.esMemoria()) {
         return validarMemoriaLocal(destino.memoria, numeroLinea, gestor);
-    }
-    if (esSubregistroX86(destino.valor)) {
-        gestor.agregarError(CodigosDiagnostico::kRegistroNoSoportado64Bit, numeroLinea,
-                            "registro '" + destino.valor + "' no soportado en modo solo 64 bits");
-        return false;
     }
     gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                         "el primer operando de 'mov' debe ser un registro de destino o una referencia a memoria");
@@ -177,11 +167,6 @@ static bool validarFuenteMovimiento(const Operando& fuente, const Operando& dest
             return false;
         }
         return validarMemoriaLocal(fuente.memoria, numeroLinea, gestor);
-    }
-    if (esSubregistroX86(fuente.valor)) {
-        gestor.agregarError(CodigosDiagnostico::kRegistroNoSoportado64Bit, numeroLinea,
-                            "registro '" + fuente.valor + "' no soportado en modo solo 64 bits");
-        return false;
     }
     gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                         "el operando fuente de 'mov' debe ser un registro, un valor inmediato o una referencia a memoria");
@@ -265,11 +250,6 @@ static bool validarOperacionConDestinoRegistro(const Instruccion& instruccion, G
         return false;
     }
     if (!destino.esRegistro()) {
-        if (esSubregistroX86(destino.valor)) {
-            gestor.agregarError(CodigosDiagnostico::kRegistroNoSoportado64Bit, numeroLinea,
-                                "registro '" + destino.valor + "' no soportado en modo solo 64 bits");
-            return false;
-        }
         gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                             "el primer operando de '" + mnemonico + "' debe ser un registro de destino");
         return false;
@@ -285,11 +265,6 @@ static bool validarOperacionConDestinoRegistro(const Instruccion& instruccion, G
     }
     if (fuente.esInmediato()) {
         return validarFormaBinariaConRsp(instruccion, gestor);
-    }
-    if (esSubregistroX86(fuente.valor)) {
-        gestor.agregarError(CodigosDiagnostico::kRegistroNoSoportado64Bit, numeroLinea,
-                            "registro '" + fuente.valor + "' no soportado en modo solo 64 bits");
-        return false;
     }
     gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                         "el operando fuente de '" + mnemonico + "' debe ser un registro o un valor inmediato");
