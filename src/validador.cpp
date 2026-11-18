@@ -214,18 +214,16 @@ static bool validarFormaBinariaConRsp(const Instruccion& instruccion, GestorDiag
                             "la instruccion '" + mnemonico + "' no admite rsp como registro fuente");
         return false;
     }
-    switch (instruccion.codigoOperacion) {
-        case CodigoOperacion::And:
-        case CodigoOperacion::Or:
-        case CodigoOperacion::Xor:
-            if (esRegistroRsp(destino)) {
-                gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, instruccion.numeroLinea,
-                                    "la instruccion '" + mnemonico + "' no admite rsp como registro destino");
-                return false;
-            }
-            break;
-        default:
-            break;
+
+    // En x86-64 el destino es tambien la primera fuente, y las operaciones logicas de AArch64
+    // no aceptan sp como fuente. add, sub y cmp si lo aceptan.
+    bool esOperacionLogica = instruccion.codigoOperacion == CodigoOperacion::And ||
+                             instruccion.codigoOperacion == CodigoOperacion::Or ||
+                             instruccion.codigoOperacion == CodigoOperacion::Xor;
+    if (esOperacionLogica && esRegistroRsp(destino)) {
+        gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, instruccion.numeroLinea,
+                            "la instruccion '" + mnemonico + "' no admite rsp como registro destino");
+        return false;
     }
     return true;
 }
