@@ -44,6 +44,29 @@ static bool validarMemoriaLocal(const OperandoMemoria& memoria, int numeroLinea,
     return true;
 }
 
+// Comprueba la cantidad exacta de operandos. La descripcion los nombra en el mensaje, ej. "destino, fuente".
+static bool validarCantidadOperandos(const Instruccion& instruccion, size_t cantidadEsperada,
+                                     const std::string& descripcionOperandos, GestorDiagnosticos& gestor) {
+    std::string mnemonico = codigoOperacionATexto(instruccion.codigoOperacion);
+    std::string operandosEsperados = std::to_string(cantidadEsperada) + " operando";
+    if (cantidadEsperada != 1) {
+        operandosEsperados += "s";
+    }
+    operandosEsperados += " (" + descripcionOperandos + ")";
+
+    if (instruccion.cantidadOperandos() < cantidadEsperada) {
+        gestor.agregarError(CodigosDiagnostico::kFaltanOperandos, instruccion.numeroLinea,
+                            "la instruccion '" + mnemonico + "' requiere " + operandosEsperados);
+        return false;
+    }
+    if (instruccion.cantidadOperandos() > cantidadEsperada) {
+        gestor.agregarError(CodigosDiagnostico::kExcesoOperandos, instruccion.numeroLinea,
+                            "la instruccion '" + mnemonico + "' solo admite " + operandosEsperados);
+        return false;
+    }
+    return true;
+}
+
 static bool validarEtiqueta(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     if (instruccion.cantidadOperandos() > 0) {
         gestor.agregarError(CodigosDiagnostico::kExcesoOperandos, instruccion.numeroLinea,
@@ -65,14 +88,7 @@ static bool validarRetorno(const Instruccion& instruccion, GestorDiagnosticos& g
 static bool validarDestinoEtiqueta(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     std::string mnemonico = codigoOperacionATexto(instruccion.codigoOperacion);
     int numeroLinea = instruccion.numeroLinea;
-    if (instruccion.cantidadOperandos() < 1) {
-        gestor.agregarError(CodigosDiagnostico::kFaltanOperandos, numeroLinea,
-                            "la instruccion '" + mnemonico + "' requiere 1 operando (etiqueta destino)");
-        return false;
-    }
-    if (instruccion.cantidadOperandos() > 1) {
-        gestor.agregarError(CodigosDiagnostico::kExcesoOperandos, numeroLinea,
-                            "la instruccion '" + mnemonico + "' solo admite 1 operando (etiqueta destino)");
+    if (!validarCantidadOperandos(instruccion, 1, "etiqueta destino", gestor)) {
         return false;
     }
     if (!instruccion.operando(0).esEtiqueta()) {
@@ -86,14 +102,7 @@ static bool validarDestinoEtiqueta(const Instruccion& instruccion, GestorDiagnos
 static bool validarStack(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     std::string mnemonico = codigoOperacionATexto(instruccion.codigoOperacion);
     int numeroLinea = instruccion.numeroLinea;
-    if (instruccion.cantidadOperandos() < 1) {
-        gestor.agregarError(CodigosDiagnostico::kFaltanOperandos, numeroLinea,
-                            "la instruccion '" + mnemonico + "' requiere 1 operando (registro de 64 bits)");
-        return false;
-    }
-    if (instruccion.cantidadOperandos() > 1) {
-        gestor.agregarError(CodigosDiagnostico::kExcesoOperandos, numeroLinea,
-                            "la instruccion '" + mnemonico + "' solo admite 1 operando en este subconjunto");
+    if (!validarCantidadOperandos(instruccion, 1, "registro de 64 bits", gestor)) {
         return false;
     }
 
@@ -196,14 +205,7 @@ static bool validarFormaMovimientoConRsp(const Instruccion& instruccion, GestorD
 }
 
 static bool validarMovimiento(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
-    if (instruccion.cantidadOperandos() < 2) {
-        gestor.agregarError(CodigosDiagnostico::kFaltanOperandos, instruccion.numeroLinea,
-                            "la instruccion 'mov' requiere 2 operandos (destino, fuente)");
-        return false;
-    }
-    if (instruccion.cantidadOperandos() > 2) {
-        gestor.agregarError(CodigosDiagnostico::kExcesoOperandos, instruccion.numeroLinea,
-                            "la instruccion 'mov' admite un maximo de 2 operandos en x86-64");
+    if (!validarCantidadOperandos(instruccion, 2, "destino, fuente", gestor)) {
         return false;
     }
 
@@ -246,14 +248,7 @@ static bool validarFormaBinariaConRsp(const Instruccion& instruccion, GestorDiag
 static bool validarOperacionConDestinoRegistro(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     std::string mnemonico = codigoOperacionATexto(instruccion.codigoOperacion);
     int numeroLinea = instruccion.numeroLinea;
-    if (instruccion.cantidadOperandos() < 2) {
-        gestor.agregarError(CodigosDiagnostico::kFaltanOperandos, numeroLinea,
-                            "la instruccion '" + mnemonico + "' requiere 2 operandos (destino, fuente)");
-        return false;
-    }
-    if (instruccion.cantidadOperandos() > 2) {
-        gestor.agregarError(CodigosDiagnostico::kExcesoOperandos, numeroLinea,
-                            "la instruccion '" + mnemonico + "' admite un maximo de 2 operandos en x86-64");
+    if (!validarCantidadOperandos(instruccion, 2, "destino, fuente", gestor)) {
         return false;
     }
 
