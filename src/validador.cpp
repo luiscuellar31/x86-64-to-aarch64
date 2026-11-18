@@ -314,46 +314,78 @@ bool Validador::validarInstruccion(const Instruccion& instruccion, GestorDiagnos
     }
 }
 
-bool Validador::validarPrograma(const std::vector<Instruccion>& instrucciones, GestorDiagnosticos& gestor) {
+static std::unordered_set<std::string> reunirEtiquetasDefinidas(const std::vector<Instruccion>& instrucciones) {
     std::unordered_set<std::string> etiquetasDefinidas;
     for (const auto& instruccion : instrucciones) {
         if (instruccion.tieneEtiqueta()) {
             etiquetasDefinidas.insert(instruccion.etiqueta);
         }
     }
+    return etiquetasDefinidas;
+}
 
-    bool todoValido = true;
+// Comprueba la etiqueta que define la instruccion y la anota en etiquetasRevisadas para detectar repeticiones.
+static bool validarDefinicionDeEtiqueta(const Instruccion& instruccion,
+                                        std::unordered_set<std::string>& etiquetasRevisadas,
+                                        GestorDiagnosticos& gestor) {
+    if (!instruccion.tieneEtiqueta()) {
+        return true;
+    }
+
+    bool definicionValida = true;
+    if (esNombreReservadoAArch64(instruccion.etiqueta)) {
+        gestor.agregarError(CodigosDiagnostico::kEtiquetaReservada, instruccion.numeroLinea,
+                            "etiqueta '" + instruccion.etiqueta + "' coincide con un nombre de registro AArch64");
+        definicionValida = false;
+    }
+    if (etiquetasRevisadas.find(instruccion.etiqueta) != etiquetasRevisadas.end()) {
+        gestor.agregarError(CodigosDiagnostico::kEtiquetaDuplicada, instruccion.numeroLinea,
+                            "etiqueta '" + instruccion.etiqueta + "' definida mas de una vez");
+        definicionValida = false;
+    }
+    etiquetasRevisadas.insert(instruccion.etiqueta);
+    return definicionValida;
+}
+
+// Comprueba que el destino de un salto o una llamada exista. Requiere una instruccion ya validada.
+static bool validarDestinoDefinido(const Instruccion& instruccion,
+                                   const std::unordered_set<std::string>& etiquetasDefinidas,
+                                   GestorDiagnosticos& gestor) {
+    if (!instruccion.esSalto() && !instruccion.esLlamada()) {
+        return true;
+    }
+
+    const Operando& destino = instruccion.operando(0);
+    if (etiquetasDefinidas.find(destino.valor) != etiquetasDefinidas.end()) {
+        return true;
+    }
+
+    std::string tipoDestino = "salto";
+    if (instruccion.esLlamada()) {
+        tipoDestino = "llamada";
+    }
+    gestor.agregarError(CodigosDiagnostico::kEtiquetaNoDefinida, instruccion.numeroLinea,
+                        "etiqueta de " + tipoDestino + " '" + destino.valor + "' no definida en el programa");
+    return false;
+}
+
+bool Validador::validarPrograma(const std::vector<Instruccion>& instrucciones, GestorDiagnosticos& gestor) {
+    // Las etiquetas se reunen antes porque un salto puede referirse a una definida mas adelante.
+    std::unordered_set<std::string> etiquetasDefinidas = reunirEtiquetasDefinidas(instrucciones);
     std::unordered_set<std::string> etiquetasRevisadas;
+    bool todoValido = true;
+
+    // Un unico recorrido mantiene los diagnosticos en el orden de las lineas del programa.
     for (const auto& instruccion : instrucciones) {
-        if (instruccion.tieneEtiqueta()) {
-            if (esNombreReservadoAArch64(instruccion.etiqueta)) {
-                gestor.agregarError(CodigosDiagnostico::kEtiquetaReservada, instruccion.numeroLinea,
-                                    "etiqueta '" + instruccion.etiqueta + "' coincide con un nombre de registro AArch64");
-                todoValido = false;
-            }
-            if (etiquetasRevisadas.find(instruccion.etiqueta) != etiquetasRevisadas.end()) {
-                gestor.agregarError(CodigosDiagnostico::kEtiquetaDuplicada, instruccion.numeroLinea,
-                                    "etiqueta '" + instruccion.etiqueta + "' definida mas de una vez");
-                todoValido = false;
-            }
-            etiquetasRevisadas.insert(instruccion.etiqueta);
-        }
-        if (!validarInstruccion(instruccion, gestor)) {
-            todoValido = false;
-            continue;
-        }
-        if (!instruccion.esSalto() && !instruccion.esLlamada()) {
-            continue;
+        bool etiquetaValida = validarDefinicionDeEtiqueta(instruccion, etiquetasRevisadas, gestor);
+        bool instruccionValida = validarInstruccion(instruccion, gestor);
+
+        bool destinoDefinido = true;
+        if (instruccionValida) {
+            destinoDefinido = validarDestinoDefinido(instruccion, etiquetasDefinidas, gestor);
         }
 
-        const Operando& destino = instruccion.operando(0);
-        if (etiquetasDefinidas.find(destino.valor) == etiquetasDefinidas.end()) {
-            std::string tipoDestino = "salto";
-            if (instruccion.esLlamada()) {
-                tipoDestino = "llamada";
-            }
-            gestor.agregarError(CodigosDiagnostico::kEtiquetaNoDefinida, instruccion.numeroLinea,
-                                "etiqueta de " + tipoDestino + " '" + destino.valor + "' no definida en el programa");
+        if (!etiquetaValida || !instruccionValida || !destinoDefinido) {
             todoValido = false;
         }
     }
