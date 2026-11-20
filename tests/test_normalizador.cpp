@@ -11,24 +11,24 @@ void probarNormalizacionLineaIndividual() {
     // 2. Comentario exclusivo
     assert(Normalizador::normalizarLinea("  ; comentario de prueba") == "");
 
-    // 3. Instruccion con mayusculas, espacios y comentario
-    assert(Normalizador::normalizarLinea("    ADD RAX, 5       ; incremento") == "add rax, 5");
+    // 3. Instruccion con espacios en los extremos y comentario: se conservan las mayusculas
+    assert(Normalizador::normalizarLinea("    ADD RAX, 5       ; incremento") == "ADD RAX, 5");
 
-    // 4. Copia con espaciado irregular alrededor de coma
-    assert(Normalizador::normalizarLinea("  mov   rbx  ,   rax  ") == "mov rbx, rax");
+    // 4. El espaciado interior no se modifica; lo resuelve el analizador lexico
+    assert(Normalizador::normalizarLinea("  mov   rbx  ,   rax  ") == "mov   rbx  ,   rax");
 
-    // 5. Instruccion ret simple con mayusculas
-    assert(Normalizador::normalizarLinea("  RET  ; retornar") == "ret");
+    // 5. Instruccion ret simple con comentario
+    assert(Normalizador::normalizarLinea("  RET  ; retornar") == "RET");
 
     // 6. Etiqueta sola preservando case
     assert(Normalizador::normalizarLinea("MiEtiqueta:") == "MiEtiqueta:");
 
     // 7. Etiqueta con instruccion en la misma linea
-    assert(Normalizador::normalizarLinea("Inicio: MOV RAX, 10") == "Inicio: mov rax, 10");
+    assert(Normalizador::normalizarLinea("Inicio: MOV RAX, 10") == "Inicio: MOV RAX, 10");
 
     // Conservar separadores invalidos; la normalizacion no debe reparar la entrada.
-    assert(Normalizador::normalizarLinea("ADD RAX,,5") == "add rax, , 5");
-    assert(Normalizador::normalizarLinea("ret ,").find(',') != std::string::npos);
+    assert(Normalizador::normalizarLinea("ADD RAX,,5") == "ADD RAX,,5");
+    assert(Normalizador::normalizarLinea("ret ,") == "ret ,");
 
     std::cout << "  -> Exito en normalizacion individual.\n";
 }
@@ -56,16 +56,16 @@ void probarNormalizacionProgramaCompleto() {
     assert(lineas[0].contenido == "inicio:");
 
     assert(lineas[1].numeroLineaOriginal == 4);
-    assert(lineas[1].contenido == "mov rax, 100");
+    assert(lineas[1].contenido == "MOV RAX, 100");
 
     assert(lineas[2].numeroLineaOriginal == 6);
-    assert(lineas[2].contenido == "add rax, 25");
+    assert(lineas[2].contenido == "ADD RAX, 25");
 
     assert(lineas[3].numeroLineaOriginal == 7);
-    assert(lineas[3].contenido == "sub rax, 5");
+    assert(lineas[3].contenido == "SUB RAX, 5");
 
     assert(lineas[4].numeroLineaOriginal == 8);
-    assert(lineas[4].contenido == "ret");
+    assert(lineas[4].contenido == "RET");
 
     std::cout << "  -> Exito en conservacion de lineas y filtrado.\n";
 }

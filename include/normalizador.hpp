@@ -15,21 +15,23 @@ struct LineaNormalizada {
 };
 
 /**
- * @brief Modulo para preprocesamiento y limpieza de codigo fuente x86-64.
+ * @brief Modulo que limpia el codigo fuente x86-64 linea por linea.
  *
  * Responsabilidades:
  * - Eliminar comentarios (delimitados por ';').
- * - Recortar espacios y tabulaciones superfluos.
- * - Ignorar lineas vacias conservando la numeracion de origen.
- * - Estandarizar mnemonicos y nombres de registros a minusculas.
- * - Conservar el nombre exacto de las etiquetas (case sensitive).
+ * - Recortar los espacios y tabulaciones de los extremos de cada linea.
+ * - Descartar las lineas vacias conservando la numeracion de origen.
+ * - Omitir la marca BOM inicial de UTF-8.
+ *
+ * No cambia mayusculas ni separadores: el analizador lexico reconoce los registros
+ * sin distinguir mayusculas y el sintactico hace lo mismo con los mnemonicos.
  */
 class Normalizador {
 public:
     /**
-     * @brief Limpia y normaliza una sola linea de texto.
+     * @brief Quita el comentario y los espacios de los extremos de una linea.
      * @param lineaCruda Texto original de la linea.
-     * @return Linea limpia y estandarizada, o cadena vacia si no contiene instrucciones.
+     * @return Linea limpia, o cadena vacia si no contiene instrucciones.
      */
     static std::string normalizarLinea(const std::string& lineaCruda);
 

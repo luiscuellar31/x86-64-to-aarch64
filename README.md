@@ -19,7 +19,7 @@ La traducción se realiza mediante reglas explícitas de correspondencia arquite
 ```text
 Código x86-64 textual
         ↓
-Normalización (limpieza y formato canónico)
+Normalización (comentarios, espacios y líneas vacías)
         ↓
 Análisis léxico (tokenización semántica)
         ↓

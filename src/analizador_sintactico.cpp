@@ -101,7 +101,8 @@ static OperandoAnalizado clasificarTokensOperando(const std::vector<Token>& toke
             return {Operando::crearRegistro(primerToken.texto), false};
         }
         if (primerToken.es(TipoToken::Inmediato)) {
-            Operando inmediato = Operando::crearInmediato(primerToken.texto);
+            // El literal se guarda en minusculas, igual que los registros y los mnemonicos (0X1F -> 0x1f).
+            Operando inmediato = Operando::crearInmediato(aMinusculas(primerToken.texto));
             bool literalInvalido = !inmediato.esInmediato();
             return {inmediato, literalInvalido};
         }

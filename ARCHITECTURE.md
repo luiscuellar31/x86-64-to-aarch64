@@ -14,8 +14,8 @@ El proyecto es un traductor estático de código fuente a código fuente desarro
 
 El procesamiento de una instrucción sigue una secuencia lineal y desacoplada:
 
-1. **Normalización:** Limpia espacios en blanco, ignora comentarios y estandariza mayúsculas/minúsculas conservando los números de línea originales.
-2. **Análisis léxico y sintáctico:** Identifica mnemónicos, operandos (registros, inmediatos, etiquetas, memoria) y construye el AST lineal en memoria (`Instruccion`, `Operando`).
+1. **Normalización:** Quita los comentarios, los espacios de los extremos y las líneas vacías, conservando los números de línea originales. No altera mayúsculas ni separadores.
+2. **Análisis léxico y sintáctico:** Reconoce mnemónicos y registros sin distinguir mayúsculas, identifica operandos (registros, inmediatos, etiquetas, memoria) y construye el AST lineal en memoria (`Instruccion`, `Operando`).
 3. **Validación semántica:** Verifica que la combinación y cantidad de operandos sean válidas dentro del subconjunto soportado y que las etiquetas referenciadas existan.
 4. **Motor de traducción:** Aplica el mapeo de registros y la transformación semántica correspondiente de x86-64 hacia una secuencia de `InstruccionAArch64`. `Traductor::traducirInstruccion` devuelve esa secuencia completa; cada llamada interna contiene guardado de `x30`, `bl` y restauración del enlace.
 5. **Emisión de código y pedagogía:** Genera el ensamblador AArch64 final, vinculando mapeos didácticos deterministas y diagnósticos estructurados.
