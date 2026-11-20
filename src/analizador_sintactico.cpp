@@ -1,5 +1,5 @@
 #include "analizador_sintactico.hpp"
-#include <cctype>
+#include "texto.hpp"
 
 // Operando leido junto con la causa de su rechazo, para elegir el diagnostico correcto.
 struct OperandoAnalizado {
@@ -175,11 +175,7 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
     }
 
     std::string mnemonicoTexto = tokens[indice].texto;
-    std::string mnemonicoNormalizado = "";
-    for (char caracter : mnemonicoTexto) {
-        mnemonicoNormalizado += static_cast<char>(std::tolower(static_cast<unsigned char>(caracter)));
-    }
-    CodigoOperacion codigoOperacion = textoACodigoOperacion(mnemonicoNormalizado);
+    CodigoOperacion codigoOperacion = textoACodigoOperacion(aMinusculas(mnemonicoTexto));
     int columnaFinMnemonico = tokens[indice].columna + static_cast<int>(mnemonicoTexto.size());
 
     Instruccion instruccion(codigoOperacion, numeroLinea);

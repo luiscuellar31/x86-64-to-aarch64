@@ -19,6 +19,7 @@ endif()
 # Biblioteca estática con el núcleo del traductor (translator_core)
 # -----------------------------------------------------------------------------
 add_library(traductor_nucleo STATIC
+    src/texto.cpp
     src/instruccion.cpp
     src/normalizador.cpp
     src/tabla_registros.cpp

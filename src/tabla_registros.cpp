@@ -1,15 +1,7 @@
 #include "tabla_registros.hpp"
-#include <cctype>
+#include "texto.hpp"
 #include <unordered_map>
 #include <unordered_set>
-
-static std::string aMinusculasInterno(const std::string& texto) {
-    std::string resultado = "";
-    for (char caracter : texto) {
-        resultado += static_cast<char>(std::tolower(static_cast<unsigned char>(caracter)));
-    }
-    return resultado;
-}
 
 // Mapa con la correspondencia inyectiva definida en POLITICA_REGISTROS.md
 static const std::unordered_map<std::string, std::string> kMapeoRegistros = {
@@ -66,17 +58,17 @@ static std::unordered_set<std::string> construirNombresReservadosAArch64() {
 static const std::unordered_set<std::string> kNombresReservadosAArch64 = construirNombresReservadosAArch64();
 
 bool esNombreReservadoAArch64(const std::string& nombre) {
-    std::string nombreNormalizado = aMinusculasInterno(nombre);
+    std::string nombreNormalizado = aMinusculas(nombre);
     return kNombresReservadosAArch64.find(nombreNormalizado) != kNombresReservadosAArch64.end();
 }
 
 bool esRegistroX86(const std::string& nombre) {
-    std::string nombreNormalizado = aMinusculasInterno(nombre);
+    std::string nombreNormalizado = aMinusculas(nombre);
     return kMapeoRegistros.find(nombreNormalizado) != kMapeoRegistros.end();
 }
 
 bool esSubregistroX86(const std::string& nombre) {
-    std::string nombreNormalizado = aMinusculasInterno(nombre);
+    std::string nombreNormalizado = aMinusculas(nombre);
     return kSubregistros.find(nombreNormalizado) != kSubregistros.end();
 }
 
@@ -85,11 +77,11 @@ bool esRegistroX86Cualquiera(const std::string& nombre) {
 }
 
 std::string normalizarNombreRegistro(const std::string& nombre) {
-    return aMinusculasInterno(nombre);
+    return aMinusculas(nombre);
 }
 
 std::string obtenerEquivalenteAArch64(const std::string& registroX86) {
-    std::string nombreNormalizado = aMinusculasInterno(registroX86);
+    std::string nombreNormalizado = aMinusculas(registroX86);
     auto iterador = kMapeoRegistros.find(nombreNormalizado);
     if (iterador != kMapeoRegistros.end()) {
         return iterador->second;

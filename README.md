@@ -80,6 +80,7 @@ x86-64-to-aarch64/
 │   ├── POLITICA_FLAGS.md
 │   └── ALCANCE_ABI.md
 ├── include/                # Encabezados públicos de la biblioteca traductor_nucleo
+│   ├── texto.hpp
 │   ├── instruccion.hpp
 │   ├── normalizador.hpp
 │   ├── analizador_lexico.hpp

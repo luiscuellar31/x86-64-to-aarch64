@@ -1,7 +1,7 @@
 #include "normalizador.hpp"
 #include "tabla_registros.hpp"
+#include "texto.hpp"
 #include <sstream>
-#include <cctype>
 
 LineaNormalizada::LineaNormalizada(int lineaOriginal, const std::string& textoNormalizado)
     : numeroLineaOriginal(lineaOriginal), contenido(textoNormalizado) {
@@ -13,7 +13,7 @@ static std::string recortarEspacios(const std::string& texto) {
     }
 
     size_t inicio = 0;
-    while (inicio < texto.size() && (std::isspace(static_cast<unsigned char>(texto[inicio])) != 0)) {
+    while (inicio < texto.size() && esEspacio(texto[inicio])) {
         inicio++;
     }
 
@@ -22,19 +22,11 @@ static std::string recortarEspacios(const std::string& texto) {
     }
 
     size_t fin = texto.size() - 1;
-    while (fin > inicio && (std::isspace(static_cast<unsigned char>(texto[fin])) != 0)) {
+    while (fin > inicio && esEspacio(texto[fin])) {
         fin--;
     }
 
     return texto.substr(inicio, fin - inicio + 1);
-}
-
-static std::string aMinusculas(const std::string& texto) {
-    std::string resultado = "";
-    for (char caracter : texto) {
-        resultado += static_cast<char>(std::tolower(static_cast<unsigned char>(caracter)));
-    }
-    return resultado;
 }
 
 static bool esInmediatoNumerico(const std::string& texto) {
@@ -42,7 +34,7 @@ static bool esInmediatoNumerico(const std::string& texto) {
         return false;
     }
     char primerCaracter = texto[0];
-    if (primerCaracter == '+' || primerCaracter == '-' || std::isdigit(static_cast<unsigned char>(primerCaracter)) != 0) {
+    if (primerCaracter == '+' || primerCaracter == '-' || esDigito(primerCaracter)) {
         return true;
     }
     if (texto.size() >= 2 && (texto.substr(0, 2) == "0x" || texto.substr(0, 2) == "0X")) {
@@ -60,7 +52,7 @@ static std::string normalizarInstruccion(const std::string& textoInstruccion) {
 
     // Separamos el primer token (mnemonico) del resto de operandos
     size_t posicionEspacio = 0;
-    while (posicionEspacio < limpia.size() && (std::isspace(static_cast<unsigned char>(limpia[posicionEspacio])) == 0)) {
+    while (posicionEspacio < limpia.size() && !esEspacio(limpia[posicionEspacio])) {
         posicionEspacio++;
     }
 

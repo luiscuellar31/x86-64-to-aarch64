@@ -1,6 +1,6 @@
 #include "analizador_lexico.hpp"
 #include "tabla_registros.hpp"
-#include <cctype>
+#include "texto.hpp"
 
 Token::Token(TipoToken tipoToken, const std::string& valorTexto, int linea, int col)
     : tipo(tipoToken), texto(valorTexto), numeroLinea(linea), columna(col) {
@@ -19,7 +19,7 @@ std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLine
         char caracterActual = textoLinea[indice];
 
         // 1. Ignorar espacios en blanco
-        if (std::isspace(static_cast<unsigned char>(caracterActual)) != 0) {
+        if (esEspacio(caracterActual)) {
             indice++;
             continue;
         }
@@ -61,11 +61,11 @@ std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLine
         // 6. Constantes inmediatas (numeros con o sin signo, decimales o hexadecimales)
         bool esSignoConDigito = (caracterActual == '+' || caracterActual == '-') &&
                                 (indice + 1 < longitud) &&
-                                (std::isdigit(static_cast<unsigned char>(textoLinea[indice + 1])) != 0);
+                                esDigito(textoLinea[indice + 1]);
 
-        bool esDigito = (std::isdigit(static_cast<unsigned char>(caracterActual)) != 0);
+        bool empiezaConDigito = esDigito(caracterActual);
 
-        if (esSignoConDigito || esDigito) {
+        if (esSignoConDigito || empiezaConDigito) {
             size_t inicioNumero = indice;
 
             // Consumir signo si existe
@@ -77,12 +77,12 @@ std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLine
             if (indice + 1 < longitud && textoLinea[indice] == '0' &&
                 (textoLinea[indice + 1] == 'x' || textoLinea[indice + 1] == 'X')) {
                 indice += 2;
-                while (indice < longitud && (std::isxdigit(static_cast<unsigned char>(textoLinea[indice])) != 0)) {
+                while (indice < longitud && esDigitoHexadecimal(textoLinea[indice])) {
                     indice++;
                 }
             } else {
                 // Decimal regular
-                while (indice < longitud && (std::isdigit(static_cast<unsigned char>(textoLinea[indice])) != 0)) {
+                while (indice < longitud && esDigito(textoLinea[indice])) {
                     indice++;
                 }
             }
@@ -106,10 +106,10 @@ std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLine
         }
 
         // 8. Identificadores (mnemonicos, registros o etiquetas)
-        if (std::isalpha(static_cast<unsigned char>(caracterActual)) != 0 || caracterActual == '_') {
+        if (esLetra(caracterActual) || caracterActual == '_') {
             size_t inicioIdentificador = indice;
             while (indice < longitud &&
-                   (std::isalnum(static_cast<unsigned char>(textoLinea[indice])) != 0 || textoLinea[indice] == '_')) {
+                   (esLetra(textoLinea[indice]) || esDigito(textoLinea[indice]) || textoLinea[indice] == '_')) {
                 indice++;
             }
 
