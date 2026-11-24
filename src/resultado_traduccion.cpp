@@ -10,12 +10,8 @@ MapeoTraduccion::MapeoTraduccion(int lineaX86, const std::string& regla, const s
       codigoOrigen(""), codigoDestino("") {
 }
 
-ResultadoTraduccion::ResultadoTraduccion()
-    : exito(true), codigoGenerado("") {
-}
-
 bool ResultadoTraduccion::esExitoso() const {
-    return exito && !tieneErrores();
+    return !tieneErrores();
 }
 
 bool ResultadoTraduccion::tieneErrores() const {
@@ -29,9 +25,6 @@ bool ResultadoTraduccion::tieneErrores() const {
 
 void ResultadoTraduccion::agregarDiagnostico(const Diagnostico& diagnostico) {
     diagnosticos.push_back(diagnostico);
-    if (diagnostico.severidad == SeveridadDiagnostico::Error) {
-        exito = false;
-    }
 }
 
 void ResultadoTraduccion::agregarMapeo(const MapeoTraduccion& mapeo) {

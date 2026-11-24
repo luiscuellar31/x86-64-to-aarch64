@@ -394,10 +394,7 @@ ResultadoTraduccion Traductor::traducirInstrucciones(const std::vector<Instrucci
     // Paso 1: Validacion semantica de todo el programa
     bool esValido = Validador::validarPrograma(instrucciones, gestor);
     if (!esValido) {
-        for (const auto& diagnostico : gestor.obtenerTodos()) {
-            resultado.agregarDiagnostico(diagnostico);
-        }
-        resultado.exito = false;
+        resultado.diagnosticos = gestor.obtenerTodos();
         return resultado;
     }
 
@@ -425,7 +422,6 @@ ResultadoTraduccion Traductor::traducirInstrucciones(const std::vector<Instrucci
     }
 
     resultado.codigoGenerado = codigoEmitido.str();
-    resultado.exito = true;
     return resultado;
 }
 

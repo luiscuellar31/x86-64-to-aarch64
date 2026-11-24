@@ -32,15 +32,13 @@ struct MapeoTraduccion {
  * - Representaciones intermedias de origen (AST x86-64) y destino (IR AArch64).
  */
 struct ResultadoTraduccion {
-    bool exito;
     std::string codigoGenerado;
     std::vector<Diagnostico> diagnosticos;
     std::vector<MapeoTraduccion> mapeos;
     std::vector<Instruccion> irOrigen;          // Representación intermedia AST de entrada
     std::vector<InstruccionAArch64> irDestino;   // Representación intermedia IR de salida
 
-    ResultadoTraduccion();
-
+    // La traduccion es exitosa cuando no hay ningun diagnostico de severidad Error.
     bool esExitoso() const;
     bool tieneErrores() const;
 
