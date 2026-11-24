@@ -135,18 +135,14 @@ Operando Operando::crearInmediato(const std::string& valorInmediato) {
         return Operando(TipoOperando::Desconocido, valorInmediato);
     }
 
+    // Los digitos ya estan validados: la conversion solo puede fallar si el valor no cabe en int64_t.
+    // La base explicita impide que un cero inicial se lea como octal.
     try {
-        size_t caracteresLeidos = 0;
-        int64_t numero = std::stoll(valorInmediato, &caracteresLeidos, base);
-        if (caracteresLeidos == valorInmediato.size()) {
-            return Operando(TipoOperando::Inmediato, valorInmediato, numero);
-        }
-    } catch (const std::invalid_argument&) {
-        return Operando(TipoOperando::Desconocido, valorInmediato);
+        int64_t numero = std::stoll(valorInmediato, nullptr, base);
+        return Operando(TipoOperando::Inmediato, valorInmediato, numero);
     } catch (const std::out_of_range&) {
         return Operando(TipoOperando::Desconocido, valorInmediato);
     }
-    return Operando(TipoOperando::Desconocido, valorInmediato);
 }
 
 Operando Operando::crearEtiqueta(const std::string& nombreEtiqueta) {
