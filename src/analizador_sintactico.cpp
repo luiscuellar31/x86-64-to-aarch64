@@ -18,12 +18,49 @@ static OperandoAnalizado rechazarMemoriaInvalida(const std::vector<Token>& token
     return {Operando(TipoOperando::Desconocido, "["), false};
 }
 
+// Lee el desplazamiento con signo de un operando de memoria y devuelve su literal, ej. "-8".
+// Devuelve una cadena vacia si la forma no es valida.
+static std::string leerLiteralDesplazamiento(const std::vector<Token>& tokens, size_t& indice) {
+    if (indice >= tokens.size()) {
+        return "";
+    }
+    const Token& primerToken = tokens[indice];
+
+    // Signo separado del numero: [rbp - 8]
+    if (primerToken.es(TipoToken::Mas) || primerToken.es(TipoToken::Menos)) {
+        indice++;
+        if (indice >= tokens.size() || !tokens[indice].es(TipoToken::Inmediato)) {
+            return "";
+        }
+        // Un segundo signo, como en [rbp - -8], no se admite.
+        const std::string& magnitud = tokens[indice].texto;
+        if (magnitud.empty() || magnitud[0] == '+' || magnitud[0] == '-') {
+            return "";
+        }
+        indice++;
+        return primerToken.texto + magnitud;
+    }
+
+    // Signo unido al numero: [rbp-8]. Sin signo, como en [rbp 8], no es un desplazamiento.
+    if (primerToken.es(TipoToken::Inmediato)) {
+        const std::string& literal = primerToken.texto;
+        if (literal.empty() || (literal[0] != '+' && literal[0] != '-')) {
+            return "";
+        }
+        indice++;
+        return literal;
+    }
+
+    return "";
+}
+
 static OperandoAnalizado analizarMemoria(const std::vector<Token>& tokens, size_t& indice) {
     if (indice >= tokens.size() || !tokens[indice].es(TipoToken::CorcheteAbre)) {
         return {Operando(TipoOperando::Desconocido, ""), false};
     }
     indice++;
 
+    // Registro base. Un identificador tambien pasa, para que el validador explique por que no sirve.
     if (indice >= tokens.size()) {
         return rechazarMemoriaInvalida(tokens, indice);
     }
@@ -34,36 +71,14 @@ static OperandoAnalizado analizarMemoria(const std::vector<Token>& tokens, size_
     std::string registroBase = base.texto;
     indice++;
 
+    // Forma sin desplazamiento: [rbp]
     if (indice < tokens.size() && tokens[indice].es(TipoToken::CorcheteCierra)) {
         indice++;
         return {Operando::crearMemoria(registroBase, 0, 64), false};
     }
-    if (indice >= tokens.size()) {
-        return rechazarMemoriaInvalida(tokens, indice);
-    }
 
-    std::string literalDesplazamiento;
-    const Token& tokenDesplazamiento = tokens[indice];
-    if (tokenDesplazamiento.es(TipoToken::Mas) || tokenDesplazamiento.es(TipoToken::Menos)) {
-        std::string signo = tokenDesplazamiento.texto;
-        indice++;
-        if (indice >= tokens.size() || !tokens[indice].es(TipoToken::Inmediato)) {
-            return rechazarMemoriaInvalida(tokens, indice);
-        }
-        const std::string& magnitud = tokens[indice].texto;
-        if (magnitud.empty() || magnitud[0] == '+' || magnitud[0] == '-') {
-            return rechazarMemoriaInvalida(tokens, indice);
-        }
-        literalDesplazamiento = signo + magnitud;
-        indice++;
-    } else if (tokenDesplazamiento.es(TipoToken::Inmediato)) {
-        const std::string& literal = tokenDesplazamiento.texto;
-        if (literal.empty() || (literal[0] != '+' && literal[0] != '-')) {
-            return rechazarMemoriaInvalida(tokens, indice);
-        }
-        literalDesplazamiento = literal;
-        indice++;
-    } else {
+    std::string literalDesplazamiento = leerLiteralDesplazamiento(tokens, indice);
+    if (literalDesplazamiento.empty()) {
         return rechazarMemoriaInvalida(tokens, indice);
     }
 
@@ -143,6 +158,41 @@ static Diagnostico crearErrorOperando(bool literalInvalido, int numeroLinea) {
                                   "se esperaba un operando completo; revise comas, corchetes y signos");
 }
 
+// Si la linea empieza con "nombre:", devuelve el nombre y deja el indice despues de los dos puntos.
+static std::string leerEtiquetaInicial(const std::vector<Token>& tokens, size_t& indice) {
+    bool empiezaConEtiqueta = tokens.size() >= 2 && tokens[0].es(TipoToken::Identificador) &&
+                              tokens[1].es(TipoToken::DosPuntos);
+    if (!empiezaConEtiqueta) {
+        return "";
+    }
+    indice = 2;
+    return tokens[0].texto;
+}
+
+// Agrega a la instruccion los operandos separados por comas. Se detiene en el primer error.
+static void leerOperandos(const std::vector<Token>& tokens, size_t& indice, Instruccion& instruccion) {
+    // Cada campo entre comas debe contener exactamente un operando completo.
+    while (indice < tokens.size()) {
+        std::vector<Token> tokensOperando = leerTokensOperando(tokens, indice);
+        OperandoAnalizado analizado = clasificarTokensOperando(tokensOperando);
+        instruccion.agregarOperando(analizado.operando);
+        if (analizado.operando.tipo == TipoOperando::Desconocido) {
+            instruccion.errorSintactico = crearErrorOperando(analizado.literalInvalido, instruccion.numeroLinea);
+            return;
+        }
+
+        if (indice < tokens.size() && tokens[indice].es(TipoToken::Coma)) {
+            indice++;
+            if (indice >= tokens.size()) {
+                instruccion.errorSintactico = Diagnostico::crearError(
+                    CodigosDiagnostico::kSintaxisInvalida, instruccion.numeroLinea,
+                    "falta un operando despues de la coma");
+                return;
+            }
+        }
+    }
+}
+
 Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& tokens) {
     if (tokens.empty()) {
         return Instruccion(CodigoOperacion::Desconocido, 1);
@@ -150,67 +200,41 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
 
     int numeroLinea = tokens[0].numeroLinea;
     size_t indice = 0;
-    std::string etiquetaDetectada = "";
+    std::string etiqueta = leerEtiquetaInicial(tokens, indice);
 
-    // 1. Detección de etiqueta al inicio (Identificador seguido de ':')
-    if (tokens.size() >= 2 && tokens[0].es(TipoToken::Identificador) && tokens[1].es(TipoToken::DosPuntos)) {
-        etiquetaDetectada = tokens[0].texto;
-        indice = 2; // Avanzamos tras el identificador y los dos puntos
-
-        // Si la línea solo contenía la etiqueta
-        if (indice >= tokens.size()) {
-            Instruccion instruccionEtiqueta(CodigoOperacion::Etiqueta, numeroLinea);
-            instruccionEtiqueta.etiqueta = etiquetaDetectada;
-            return instruccionEtiqueta;
-        }
+    // Linea que solo define una etiqueta
+    bool soloHayEtiqueta = !etiqueta.empty() && indice >= tokens.size();
+    if (soloHayEtiqueta) {
+        Instruccion instruccionEtiqueta(CodigoOperacion::Etiqueta, numeroLinea);
+        instruccionEtiqueta.etiqueta = etiqueta;
+        return instruccionEtiqueta;
     }
 
-    // 2. Extraer el mnemónico
-    if (!tokens[indice].es(TipoToken::Identificador)) {
+    const Token& tokenMnemonico = tokens[indice];
+    if (!tokenMnemonico.es(TipoToken::Identificador)) {
         Instruccion invalida(CodigoOperacion::Desconocido, numeroLinea);
         // La etiqueta ya quedo definida: sin ella, cada salto hacia aqui daria un segundo error falso.
-        invalida.etiqueta = etiquetaDetectada;
+        invalida.etiqueta = etiqueta;
         invalida.errorSintactico = Diagnostico::crearError(
             CodigosDiagnostico::kSintaxisInvalida, numeroLinea, "se esperaba un mnemonico o una etiqueta valida");
         return invalida;
     }
 
-    std::string mnemonicoTexto = tokens[indice].texto;
-    CodigoOperacion codigoOperacion = textoACodigoOperacion(aMinusculas(mnemonicoTexto));
-    int columnaFinMnemonico = tokens[indice].columna + static_cast<int>(mnemonicoTexto.size());
-
+    CodigoOperacion codigoOperacion = textoACodigoOperacion(aMinusculas(tokenMnemonico.texto));
     Instruccion instruccion(codigoOperacion, numeroLinea);
-    if (!etiquetaDetectada.empty()) {
-        instruccion.etiqueta = etiquetaDetectada;
-    }
+    instruccion.etiqueta = etiqueta;
     indice++;
 
-    if (indice < tokens.size() && tokens[indice].columna <= columnaFinMnemonico) {
+    // Un token pegado al mnemonico, como en "mov[rbp], rax", empieza justo en la columna donde este termina.
+    int columnaTrasMnemonico = tokenMnemonico.columna + static_cast<int>(tokenMnemonico.texto.size());
+    if (indice < tokens.size() && tokens[indice].columna <= columnaTrasMnemonico) {
         instruccion.errorSintactico = Diagnostico::crearError(
-            CodigosDiagnostico::kSintaxisInvalida, numeroLinea, "el mnemonico y sus operandos requieren un espacio separador");
+            CodigosDiagnostico::kSintaxisInvalida, numeroLinea,
+            "el mnemonico y sus operandos requieren un espacio separador");
         return instruccion;
     }
 
-    // Cada campo entre comas debe contener exactamente un operando completo.
-    while (indice < tokens.size()) {
-        std::vector<Token> tokensOperando = leerTokensOperando(tokens, indice);
-        OperandoAnalizado analizado = clasificarTokensOperando(tokensOperando);
-        instruccion.agregarOperando(analizado.operando);
-        if (analizado.operando.tipo == TipoOperando::Desconocido) {
-            instruccion.errorSintactico = crearErrorOperando(analizado.literalInvalido, numeroLinea);
-            return instruccion;
-        }
-
-        if (indice < tokens.size() && tokens[indice].es(TipoToken::Coma)) {
-            indice++;
-            if (indice >= tokens.size()) {
-                instruccion.errorSintactico = Diagnostico::crearError(
-                    CodigosDiagnostico::kSintaxisInvalida, numeroLinea, "falta un operando despues de la coma");
-                return instruccion;
-            }
-        }
-    }
-
+    leerOperandos(tokens, indice, instruccion);
     return instruccion;
 }
 
