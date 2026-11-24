@@ -10,112 +10,107 @@ bool Token::es(TipoToken tipoEsperado) const {
     return tipo == tipoEsperado;
 }
 
+// Tipo de token de un simbolo de un solo caracter. Cualquier otro caracter es Desconocido.
+static TipoToken tipoDeSimbolo(char caracter) {
+    switch (caracter) {
+        case ',':
+            return TipoToken::Coma;
+        case ':':
+            return TipoToken::DosPuntos;
+        case '[':
+            return TipoToken::CorcheteAbre;
+        case ']':
+            return TipoToken::CorcheteCierra;
+        case '+':
+            return TipoToken::Mas;
+        case '-':
+            return TipoToken::Menos;
+        default:
+            return TipoToken::Desconocido;
+    }
+}
+
+static bool esInicioDeIdentificador(char caracter) {
+    return esLetra(caracter) || caracter == '_';
+}
+
+static bool esParteDeIdentificador(char caracter) {
+    return esLetra(caracter) || esDigito(caracter) || caracter == '_';
+}
+
+// Un numero empieza con un digito, o con un signo pegado a un digito ("-8", "+5").
+static bool empiezaNumero(const std::string& textoLinea, size_t indice) {
+    char caracter = textoLinea[indice];
+    if (esDigito(caracter)) {
+        return true;
+    }
+
+    bool esSigno = caracter == '+' || caracter == '-';
+    bool haySiguienteCaracter = indice + 1 < textoLinea.size();
+    return esSigno && haySiguienteCaracter && esDigito(textoLinea[indice + 1]);
+}
+
+// Lee un numero decimal o hexadecimal (prefijo 0x) y deja el indice despues de su ultimo digito.
+static std::string leerNumero(const std::string& textoLinea, size_t& indice) {
+    size_t inicioNumero = indice;
+    if (textoLinea[indice] == '+' || textoLinea[indice] == '-') {
+        indice++;
+    }
+
+    bool tienePrefijoHexadecimal = indice + 1 < textoLinea.size() && textoLinea[indice] == '0' &&
+                                   (textoLinea[indice + 1] == 'x' || textoLinea[indice + 1] == 'X');
+    if (tienePrefijoHexadecimal) {
+        indice += 2;
+        while (indice < textoLinea.size() && esDigitoHexadecimal(textoLinea[indice])) {
+            indice++;
+        }
+    } else {
+        while (indice < textoLinea.size() && esDigito(textoLinea[indice])) {
+            indice++;
+        }
+    }
+
+    return textoLinea.substr(inicioNumero, indice - inicioNumero);
+}
+
+// Lee un mnemonico, un registro o una etiqueta y deja el indice despues de su ultimo caracter.
+static std::string leerIdentificador(const std::string& textoLinea, size_t& indice) {
+    size_t inicioIdentificador = indice;
+    while (indice < textoLinea.size() && esParteDeIdentificador(textoLinea[indice])) {
+        indice++;
+    }
+    return textoLinea.substr(inicioIdentificador, indice - inicioIdentificador);
+}
+
 std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLinea, int numeroLinea) {
     std::vector<Token> tokens;
-    size_t longitud = textoLinea.size();
     size_t indice = 0;
 
-    while (indice < longitud) {
+    while (indice < textoLinea.size()) {
         char caracterActual = textoLinea[indice];
 
-        // 1. Ignorar espacios en blanco
         if (esEspacio(caracterActual)) {
             indice++;
             continue;
         }
 
-        // 2. Si encontramos un comentario ';', el resto de la linea se ignora
+        // Un comentario empieza en ';' y ocupa el resto de la linea.
         if (caracterActual == ';') {
             break;
         }
 
         int columnaActual = static_cast<int>(indice) + 1;
 
-        // 3. Coma ','
-        if (caracterActual == ',') {
-            tokens.push_back(Token(TipoToken::Coma, ",", numeroLinea, columnaActual));
-            indice++;
-            continue;
-        }
-
-        // 4. Dos puntos ':'
-        if (caracterActual == ':') {
-            tokens.push_back(Token(TipoToken::DosPuntos, ":", numeroLinea, columnaActual));
-            indice++;
-            continue;
-        }
-
-        // 5. Corchetes para memoria '[' y ']'
-        if (caracterActual == '[') {
-            tokens.push_back(Token(TipoToken::CorcheteAbre, "[", numeroLinea, columnaActual));
-            indice++;
-            continue;
-        }
-
-        if (caracterActual == ']') {
-            tokens.push_back(Token(TipoToken::CorcheteCierra, "]", numeroLinea, columnaActual));
-            indice++;
-            continue;
-        }
-
-        // 6. Constantes inmediatas (numeros con o sin signo, decimales o hexadecimales)
-        bool esSignoConDigito = (caracterActual == '+' || caracterActual == '-') &&
-                                (indice + 1 < longitud) &&
-                                esDigito(textoLinea[indice + 1]);
-
-        bool empiezaConDigito = esDigito(caracterActual);
-
-        if (esSignoConDigito || empiezaConDigito) {
-            size_t inicioNumero = indice;
-
-            // Consumir signo si existe
-            if (caracterActual == '+' || caracterActual == '-') {
-                indice++;
-            }
-
-            // Comprobar si es hexadecimal con prefijo 0x o 0X
-            if (indice + 1 < longitud && textoLinea[indice] == '0' &&
-                (textoLinea[indice + 1] == 'x' || textoLinea[indice + 1] == 'X')) {
-                indice += 2;
-                while (indice < longitud && esDigitoHexadecimal(textoLinea[indice])) {
-                    indice++;
-                }
-            } else {
-                // Decimal regular
-                while (indice < longitud && esDigito(textoLinea[indice])) {
-                    indice++;
-                }
-            }
-
-            std::string literalInmediato = textoLinea.substr(inicioNumero, indice - inicioNumero);
+        // El numero se comprueba antes que los simbolos: "-8" es un inmediato, no un Menos seguido de 8.
+        if (empiezaNumero(textoLinea, indice)) {
+            std::string literalInmediato = leerNumero(textoLinea, indice);
             tokens.push_back(Token(TipoToken::Inmediato, literalInmediato, numeroLinea, columnaActual));
             continue;
         }
 
-        // 7. Simbolos individuales '+' y '-' (cuando no preceden directamente a un digito)
-        if (caracterActual == '+') {
-            tokens.push_back(Token(TipoToken::Mas, "+", numeroLinea, columnaActual));
-            indice++;
-            continue;
-        }
-
-        if (caracterActual == '-') {
-            tokens.push_back(Token(TipoToken::Menos, "-", numeroLinea, columnaActual));
-            indice++;
-            continue;
-        }
-
-        // 8. Identificadores (mnemonicos, registros o etiquetas)
-        if (esLetra(caracterActual) || caracterActual == '_') {
-            size_t inicioIdentificador = indice;
-            while (indice < longitud &&
-                   (esLetra(textoLinea[indice]) || esDigito(textoLinea[indice]) || textoLinea[indice] == '_')) {
-                indice++;
-            }
-
-            std::string palabra = textoLinea.substr(inicioIdentificador, indice - inicioIdentificador);
-
-            // Verificamos si la palabra es un registro conocido de x86-64 (o subregistro)
+        if (esInicioDeIdentificador(caracterActual)) {
+            std::string palabra = leerIdentificador(textoLinea, indice);
+            // Los subregistros (eax, al) tambien son tokens Registro: los rechaza despues el validador.
             if (esRegistroX86Cualquiera(palabra)) {
                 tokens.push_back(Token(TipoToken::Registro, normalizarNombreRegistro(palabra), numeroLinea, columnaActual));
             } else {
@@ -124,9 +119,8 @@ std::vector<Token> AnalizadorLexico::tokenizarLinea(const std::string& textoLine
             continue;
         }
 
-        // 7. Caracter no reconocido
-        std::string caracterDesconocido(1, caracterActual);
-        tokens.push_back(Token(TipoToken::Desconocido, caracterDesconocido, numeroLinea, columnaActual));
+        std::string simbolo(1, caracterActual);
+        tokens.push_back(Token(tipoDeSimbolo(caracterActual), simbolo, numeroLinea, columnaActual));
         indice++;
     }
 
