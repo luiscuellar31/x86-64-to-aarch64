@@ -2,6 +2,7 @@
 #include "traductor.hpp"
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 
 ResultadoParseoCLI AnalizadorCLI::parsear(int argc, char* argv[]) {
@@ -83,6 +84,59 @@ void AnalizadorCLI::mostrarVersion(std::ostream& salida) {
            << "Traductor estatico de ensamblador x86-64 a AArch64 (subconjunto entero de 64 bits)\n";
 }
 
+static void ejecutarDemostracion(std::ostream& salida) {
+    salida << "=== Demostracion del Traductor x86-64 a AArch64 ===\n\n";
+
+    std::string programaEjemplo =
+        "; Programa x86-64 de prueba\n"
+        "inicio:\n"
+        "    mov rax, 42       ; valor inicial\n"
+        "    mov rbx, 10\n"
+        "    add rax, rbx      ; suma de registros\n"
+        "    sub rax, 2        ; resta inmediata\n"
+        "    ret               ; retornar resultado\n";
+
+    salida << "[Programa x86-64 de Entrada]:\n" << programaEjemplo << "\n";
+
+    ResultadoTraduccion resultado = Traductor::traducir(programaEjemplo);
+    salida << resultado.resumenFormateado();
+    salida << "\nUso como CLI: ./x86_64_to_aarch64 [opciones] <archivo.s>\n";
+}
+
+// Devuelve el contenido del archivo, o un valor vacio tras informar por que no pudo leerse.
+static std::optional<std::string> leerArchivoEntrada(const std::string& ruta, std::ostream& error) {
+    std::ifstream archivoEntrada(ruta);
+    if (!archivoEntrada.is_open()) {
+        error << "Error: no se pudo abrir el archivo de entrada \"" << ruta << "\".\n";
+        return std::nullopt;
+    }
+
+    std::stringstream flujoEntrada;
+    flujoEntrada << archivoEntrada.rdbuf();
+    if (archivoEntrada.bad()) {
+        error << "Error: fallo la lectura del archivo de entrada \"" << ruta << "\".\n";
+        return std::nullopt;
+    }
+    return flujoEntrada.str();
+}
+
+// Devuelve false, tras informar el motivo, si el archivo no pudo crearse o escribirse completo.
+static bool escribirArchivoSalida(const std::string& ruta, const std::string& codigoGenerado, std::ostream& error) {
+    std::ofstream archivoSalida(ruta);
+    if (!archivoSalida.is_open()) {
+        error << "Error: no se pudo crear o escribir en el archivo de salida \"" << ruta << "\".\n";
+        return false;
+    }
+
+    archivoSalida << codigoGenerado;
+    archivoSalida.close();
+    if (archivoSalida.fail()) {
+        error << "Error: no se pudo completar la escritura del archivo de salida \"" << ruta << "\".\n";
+        return false;
+    }
+    return true;
+}
+
 int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, std::ostream& error) {
     if (opciones.mostrarAyuda) {
         mostrarAyuda(salida);
@@ -95,22 +149,7 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
     }
 
     if (opciones.ejecutarDemo) {
-        salida << "=== Demostracion del Traductor x86-64 a AArch64 ===\n\n";
-
-        std::string programaEjemplo =
-            "; Programa x86-64 de prueba\n"
-            "inicio:\n"
-            "    mov rax, 42       ; valor inicial\n"
-            "    mov rbx, 10\n"
-            "    add rax, rbx      ; suma de registros\n"
-            "    sub rax, 2        ; resta inmediata\n"
-            "    ret               ; retornar resultado\n";
-
-        salida << "[Programa x86-64 de Entrada]:\n" << programaEjemplo << "\n";
-
-        ResultadoTraduccion resultado = Traductor::traducir(programaEjemplo);
-        salida << resultado.resumenFormateado();
-        salida << "\nUso como CLI: ./x86_64_to_aarch64 [opciones] <archivo.s>\n";
+        ejecutarDemostracion(salida);
         return 0;
     }
 
@@ -128,23 +167,12 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
         return 1;
     }
 
-    // Lectura del archivo de entrada
-    std::ifstream archivoEntrada(opciones.archivoEntrada);
-    if (!archivoEntrada.is_open()) {
-        error << "Error: no se pudo abrir el archivo de entrada \"" << opciones.archivoEntrada << "\".\n";
+    std::optional<std::string> codigoFuente = leerArchivoEntrada(opciones.archivoEntrada, error);
+    if (!codigoFuente.has_value()) {
         return 1;
     }
 
-    std::stringstream flujoEntrada;
-    flujoEntrada << archivoEntrada.rdbuf();
-    if (archivoEntrada.bad()) {
-        error << "Error: fallo la lectura del archivo de entrada \"" << opciones.archivoEntrada << "\".\n";
-        return 1;
-    }
-    std::string codigoFuente = flujoEntrada.str();
-
-    ResultadoTraduccion resultado = Traductor::traducir(codigoFuente);
-
+    ResultadoTraduccion resultado = Traductor::traducir(*codigoFuente);
     if (!resultado.esExitoso()) {
         error << "Error en la traduccion de \"" << opciones.archivoEntrada << "\":\n";
         for (const auto& diagnostico : resultado.diagnosticos) {
@@ -153,37 +181,26 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
         return 1;
     }
 
-    // Modo --dump-ir: volcado de representaciones intermedias
     if (opciones.volcarIR) {
         salida << resultado.volcadoIR() << "\n";
     }
 
-    // Modo --explain: explicaciones didacticas de reglas aplicadas
     if (opciones.explicar) {
         salida << resultado.explicacionesFormateadas() << "\n";
     }
 
-    // Emision de codigo AArch64
     if (!opciones.archivoSalida.empty()) {
-        std::ofstream archivoSalida(opciones.archivoSalida);
-        if (!archivoSalida.is_open()) {
-            error << "Error: no se pudo crear o escribir en el archivo de salida \"" << opciones.archivoSalida << "\".\n";
-            return 1;
-        }
-        archivoSalida << resultado.codigoGenerado;
-        archivoSalida.close();
-        if (archivoSalida.fail()) {
-            error << "Error: no se pudo completar la escritura del archivo de salida \"" << opciones.archivoSalida << "\".\n";
+        if (!escribirArchivoSalida(opciones.archivoSalida, resultado.codigoGenerado, error)) {
             return 1;
         }
         salida << "Traduccion completada con exito. Archivo de salida generado: " << opciones.archivoSalida << "\n";
-    } else {
-        if (opciones.volcarIR || opciones.explicar) {
-            salida << "[Codigo AArch64 Generado]:\n" << resultado.codigoGenerado;
-        } else {
-            salida << resultado.codigoGenerado;
-        }
+        return 0;
     }
 
+    // Sin archivo de salida el codigo va a la consola; el rotulo lo separa de los informes anteriores.
+    if (opciones.volcarIR || opciones.explicar) {
+        salida << "[Codigo AArch64 Generado]:\n";
+    }
+    salida << resultado.codigoGenerado;
     return 0;
 }
