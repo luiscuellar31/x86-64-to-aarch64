@@ -78,6 +78,46 @@ std::string ResultadoTraduccion::resumenFormateado() const {
     return flujoSalida.str();
 }
 
+static void volcarInstruccionOrigen(const Instruccion& instruccion, std::ostream& flujoSalida) {
+    flujoSalida << "  Linea " << instruccion.numeroLinea << ": ";
+    if (instruccion.esEtiquetaPura()) {
+        flujoSalida << "[ETIQUETA] " << instruccion.etiqueta << ":\n";
+        return;
+    }
+
+    flujoSalida << "[" << codigoOperacionATexto(instruccion.codigoOperacion) << "]";
+    if (instruccion.tieneEtiqueta()) {
+        flujoSalida << " (Etiqueta: " << instruccion.etiqueta << ")";
+    }
+    if (instruccion.cantidadOperandos() > 0) {
+        flujoSalida << " Operandos: ";
+    }
+    for (size_t indice = 0; indice < instruccion.cantidadOperandos(); ++indice) {
+        if (indice > 0) {
+            flujoSalida << ", ";
+        }
+        const Operando& operando = instruccion.operando(indice);
+        flujoSalida << "[" << tipoOperandoATexto(operando.tipo) << ": " << operando.valor << "]";
+    }
+    flujoSalida << "\n";
+}
+
+static void volcarInstruccionDestino(const InstruccionAArch64& instruccion, std::ostream& flujoSalida) {
+    // La linea mostrada es la del programa x86-64 que origino la instruccion.
+    flujoSalida << "  Linea " << instruccion.lineaOrigen << ": ";
+    if (instruccion.esEtiquetaPura()) {
+        flujoSalida << "[ETIQUETA] " << instruccion.etiqueta << ":\n";
+        return;
+    }
+
+    flujoSalida << "[" << codigoOperacionAArch64ATexto(instruccion.codigoOperacion) << "] "
+                << instruccion.emitirTexto();
+    if (!instruccion.reglaId.empty()) {
+        flujoSalida << " (Regla: " << instruccion.reglaId << ")";
+    }
+    flujoSalida << "\n";
+}
+
 std::string ResultadoTraduccion::volcadoIR() const {
     std::stringstream flujoSalida;
     flujoSalida << "=== Volcado de Representacion Intermedia (IR) ===\n\n";
@@ -85,47 +125,17 @@ std::string ResultadoTraduccion::volcadoIR() const {
     flujoSalida << "[IR x86-64 de Entrada (AST)]:\n";
     if (irOrigen.empty()) {
         flujoSalida << "  (sin instrucciones de entrada registradas)\n";
-    } else {
-        for (const auto& instruccionOrigen : irOrigen) {
-            flujoSalida << "  Linea " << instruccionOrigen.numeroLinea << ": ";
-            if (instruccionOrigen.esEtiquetaPura()) {
-                flujoSalida << "[ETIQUETA] " << instruccionOrigen.etiqueta << ":\n";
-            } else {
-                flujoSalida << "[" << codigoOperacionATexto(instruccionOrigen.codigoOperacion) << "]";
-                if (instruccionOrigen.tieneEtiqueta()) {
-                    flujoSalida << " (Etiqueta: " << instruccionOrigen.etiqueta << ")";
-                }
-                if (!instruccionOrigen.operandos.empty()) {
-                    flujoSalida << " Operandos: ";
-                    for (size_t indiceOperando = 0; indiceOperando < instruccionOrigen.operandos.size(); ++indiceOperando) {
-                        if (indiceOperando > 0) {
-                            flujoSalida << ", ";
-                        }
-                        flujoSalida << "[" << tipoOperandoATexto(instruccionOrigen.operandos[indiceOperando].tipo) << ": " << instruccionOrigen.operandos[indiceOperando].valor << "]";
-                    }
-                }
-                flujoSalida << "\n";
-            }
-        }
+    }
+    for (const auto& instruccionOrigen : irOrigen) {
+        volcarInstruccionOrigen(instruccionOrigen, flujoSalida);
     }
 
     flujoSalida << "\n[IR AArch64 de Destino]:\n";
     if (irDestino.empty()) {
         flujoSalida << "  (sin instrucciones de destino emitidas)\n";
-    } else {
-        for (const auto& instruccionDestino : irDestino) {
-            flujoSalida << "  Linea " << instruccionDestino.lineaOrigen << ": ";
-            if (instruccionDestino.esEtiquetaPura()) {
-                flujoSalida << "[ETIQUETA] " << instruccionDestino.etiqueta << ":\n";
-            } else {
-                flujoSalida << "[" << codigoOperacionAArch64ATexto(instruccionDestino.codigoOperacion) << "] "
-                   << instruccionDestino.emitirTexto();
-                if (!instruccionDestino.reglaId.empty()) {
-                    flujoSalida << " (Regla: " << instruccionDestino.reglaId << ")";
-                }
-                flujoSalida << "\n";
-            }
-        }
+    }
+    for (const auto& instruccionDestino : irDestino) {
+        volcarInstruccionDestino(instruccionDestino, flujoSalida);
     }
 
     return flujoSalida.str();
