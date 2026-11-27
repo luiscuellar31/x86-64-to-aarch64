@@ -51,8 +51,8 @@ OperandoMemoriaAArch64::OperandoMemoriaAArch64()
     : registroBase(""), desplazamiento(0), modo(ModoIndexadoAArch64::Offset) {
 }
 
-OperandoMemoriaAArch64::OperandoMemoriaAArch64(const std::string& base, int64_t desp, ModoIndexadoAArch64 modoIndex)
-    : registroBase(base), desplazamiento(desp), modo(modoIndex) {
+OperandoMemoriaAArch64::OperandoMemoriaAArch64(const std::string& base, int64_t desplazamientoEnBytes, ModoIndexadoAArch64 modoIndexado)
+    : registroBase(base), desplazamiento(desplazamientoEnBytes), modo(modoIndexado) {
 }
 
 std::string OperandoMemoriaAArch64::emitirTexto() const {
@@ -69,34 +69,34 @@ std::string OperandoMemoriaAArch64::emitirTexto() const {
     return "[" + registroBase + ", #" + std::to_string(desplazamiento) + "]";
 }
 
-OperandoAArch64::OperandoAArch64(TipoOperandoAArch64 tipoOp, const std::string& valorTexto, int64_t valorNum)
-    : tipo(tipoOp), valor(valorTexto), valorNumerico(valorNum), memoria() {
+OperandoAArch64::OperandoAArch64(TipoOperandoAArch64 tipoOperando, const std::string& valorTexto, int64_t numero)
+    : tipo(tipoOperando), valor(valorTexto), valorNumerico(numero), memoria() {
 }
 
-OperandoAArch64::OperandoAArch64(const OperandoMemoriaAArch64& opMemoria)
-    : tipo(TipoOperandoAArch64::Memoria), valor(opMemoria.emitirTexto()), valorNumerico(0), memoria(opMemoria) {
+OperandoAArch64::OperandoAArch64(const OperandoMemoriaAArch64& operandoMemoria)
+    : tipo(TipoOperandoAArch64::Memoria), valor(operandoMemoria.emitirTexto()), valorNumerico(0), memoria(operandoMemoria) {
 }
 
 OperandoAArch64 OperandoAArch64::crearRegistro(const std::string& nombreRegistro) {
     return OperandoAArch64(TipoOperandoAArch64::Registro, nombreRegistro, 0);
 }
 
-OperandoAArch64 OperandoAArch64::crearInmediato(int64_t valorNum) {
-    return OperandoAArch64(TipoOperandoAArch64::Inmediato, std::to_string(valorNum), valorNum);
+OperandoAArch64 OperandoAArch64::crearInmediato(int64_t numero) {
+    return OperandoAArch64(TipoOperandoAArch64::Inmediato, std::to_string(numero), numero);
 }
 
-OperandoAArch64 OperandoAArch64::crearInmediatoHexadecimal(int64_t valorNum) {
+OperandoAArch64 OperandoAArch64::crearInmediatoHexadecimal(int64_t numero) {
     // La magnitud se calcula sin signo para que el minimo de int64_t no desborde al negarlo.
-    uint64_t magnitud = static_cast<uint64_t>(valorNum);
+    uint64_t magnitud = static_cast<uint64_t>(numero);
     std::string signo = "";
-    if (valorNum < 0) {
+    if (numero < 0) {
         magnitud = 0 - magnitud;
         signo = "-";
     }
 
     std::stringstream textoHexadecimal;
     textoHexadecimal << signo << "0x" << std::hex << magnitud;
-    return OperandoAArch64(TipoOperandoAArch64::Inmediato, textoHexadecimal.str(), valorNum);
+    return OperandoAArch64(TipoOperandoAArch64::Inmediato, textoHexadecimal.str(), numero);
 }
 
 OperandoAArch64 OperandoAArch64::crearEtiqueta(const std::string& nombreEtiqueta) {

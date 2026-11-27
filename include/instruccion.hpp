@@ -68,7 +68,7 @@ struct OperandoMemoria {
     int anchoBits;
 
     OperandoMemoria();
-    OperandoMemoria(const std::string& base, int64_t desp = 0, int ancho = 64);
+    OperandoMemoria(const std::string& base, int64_t desplazamientoEnBytes = 0, int anchoEnBits = 64);
     std::string aTexto() const;
 };
 
@@ -82,10 +82,10 @@ struct Operando {
     OperandoMemoria memoria; // Estructura detallada cuando tipo == TipoOperando::Memoria
 
     // Constructor con tipo y valor
-    Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t valorNum = 0);
+    Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t numero = 0);
 
     // Constructor para operando de memoria
-    Operando(const OperandoMemoria& opMemoria);
+    Operando(const OperandoMemoria& operandoMemoria);
 
     // Metodos semanticos de consulta
     bool esRegistro() const;

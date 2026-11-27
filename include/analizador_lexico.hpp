@@ -29,7 +29,7 @@ struct Token {
     int numeroLinea;
     int columna;
 
-    Token(TipoToken tipoToken, const std::string& valorTexto, int linea = 1, int col = 1);
+    Token(TipoToken tipoToken, const std::string& valorTexto, int linea = 1, int columnaInicial = 1);
 
     bool es(TipoToken tipoEsperado) const;
 };

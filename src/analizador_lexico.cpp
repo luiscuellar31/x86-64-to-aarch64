@@ -2,8 +2,8 @@
 #include "tabla_registros.hpp"
 #include "texto.hpp"
 
-Token::Token(TipoToken tipoToken, const std::string& valorTexto, int linea, int col)
-    : tipo(tipoToken), texto(valorTexto), numeroLinea(linea), columna(col) {
+Token::Token(TipoToken tipoToken, const std::string& valorTexto, int linea, int columnaInicial)
+    : tipo(tipoToken), texto(valorTexto), numeroLinea(linea), columna(columnaInicial) {
 }
 
 bool Token::es(TipoToken tipoEsperado) const {

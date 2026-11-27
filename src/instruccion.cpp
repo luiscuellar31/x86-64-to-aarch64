@@ -70,8 +70,8 @@ OperandoMemoria::OperandoMemoria()
     : registroBase(""), desplazamiento(0), anchoBits(64) {
 }
 
-OperandoMemoria::OperandoMemoria(const std::string& base, int64_t desp, int ancho)
-    : registroBase(base), desplazamiento(desp), anchoBits(ancho) {
+OperandoMemoria::OperandoMemoria(const std::string& base, int64_t desplazamientoEnBytes, int anchoEnBits)
+    : registroBase(base), desplazamiento(desplazamientoEnBytes), anchoBits(anchoEnBits) {
 }
 
 std::string OperandoMemoria::aTexto() const {
@@ -86,12 +86,12 @@ std::string OperandoMemoria::aTexto() const {
     return "[" + registroBase + " - " + magnitudTexto + "]";
 }
 
-Operando::Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t valorNum)
-    : tipo(tipoOperando), valor(valorTexto), valorNumerico(valorNum), memoria() {
+Operando::Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t numero)
+    : tipo(tipoOperando), valor(valorTexto), valorNumerico(numero), memoria() {
 }
 
-Operando::Operando(const OperandoMemoria& opMemoria)
-    : tipo(TipoOperando::Memoria), valor(opMemoria.aTexto()), valorNumerico(0), memoria(opMemoria) {
+Operando::Operando(const OperandoMemoria& operandoMemoria)
+    : tipo(TipoOperando::Memoria), valor(operandoMemoria.aTexto()), valorNumerico(0), memoria(operandoMemoria) {
 }
 
 bool Operando::esRegistro() const {
