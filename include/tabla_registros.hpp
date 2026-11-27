@@ -8,7 +8,7 @@
  * @param nombre Cadena con el nombre del registro (insensible a mayusculas).
  * @return true si es un registro x86-64 soportado en el subconjunto, false en caso contrario.
  */
-bool esRegistroX86(const std::string& nombre);
+bool esRegistroX86De64Bits(const std::string& nombre);
 
 /**
  * @brief Comprueba si una cadena representa un subregistro de 32, 16 u 8 bits (ej. eax, ax, al).

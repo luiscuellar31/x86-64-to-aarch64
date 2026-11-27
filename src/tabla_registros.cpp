@@ -62,7 +62,7 @@ bool esNombreReservadoAArch64(const std::string& nombre) {
     return kNombresReservadosAArch64.find(nombreNormalizado) != kNombresReservadosAArch64.end();
 }
 
-bool esRegistroX86(const std::string& nombre) {
+bool esRegistroX86De64Bits(const std::string& nombre) {
     std::string nombreNormalizado = aMinusculas(nombre);
     return kMapeoRegistros.find(nombreNormalizado) != kMapeoRegistros.end();
 }
@@ -73,7 +73,7 @@ bool esSubregistroX86(const std::string& nombre) {
 }
 
 bool esRegistroX86Cualquiera(const std::string& nombre) {
-    return esRegistroX86(nombre) || esSubregistroX86(nombre);
+    return esRegistroX86De64Bits(nombre) || esSubregistroX86(nombre);
 }
 
 std::string normalizarNombreRegistro(const std::string& nombre) {

@@ -9,7 +9,7 @@ static bool validarRegistro64(const std::string& nombreRegistro, const std::stri
                             "registro '" + nombreRegistro + "' no soportado en modo solo 64 bits");
         return false;
     }
-    if (!esRegistroX86(nombreRegistro)) {
+    if (!esRegistroX86De64Bits(nombreRegistro)) {
         gestor.agregarError(CodigosDiagnostico::kRegistroNoSoportado64Bit, numeroLinea,
                             descripcionRegistro + " '" + nombreRegistro + "' no pertenece al subconjunto soportado de 64 bits");
         return false;
