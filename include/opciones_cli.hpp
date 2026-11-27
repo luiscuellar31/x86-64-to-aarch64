@@ -30,25 +30,24 @@ struct ResultadoParseoCLI {
 /**
  * @brief Analizador y despachador de opciones de línea de comandos.
  */
-class AnalizadorCLI {
-public:
+namespace AnalizadorCLI {
     /**
      * @brief Analiza los argumentos pasados en argc y argv.
      * @param argc Cantidad de argumentos.
      * @param argv Vector de cadenas de argumentos.
      * @return Estructura con el resultado del parseo y opciones configuradas.
      */
-    static ResultadoParseoCLI parsear(int argc, char* argv[]);
+    ResultadoParseoCLI parsear(int argc, char* argv[]);
 
     /**
      * @brief Muestra el texto de ayuda y uso del CLI en el flujo especificado.
      */
-    static void mostrarAyuda(std::ostream& salida = std::cout);
+    void mostrarAyuda(std::ostream& salida = std::cout);
 
     /**
      * @brief Muestra la versión del traductor en el flujo especificado.
      */
-    static void mostrarVersion(std::ostream& salida = std::cout);
+    void mostrarVersion(std::ostream& salida = std::cout);
 
     /**
      * @brief Ejecuta el flujo principal del CLI de acuerdo con las opciones proporcionadas.
@@ -57,7 +56,7 @@ public:
      * @param error Flujo para mensajes de error o diagnósticos.
      * @return Código de salida del proceso (0 para éxito, distinto de 0 en error).
      */
-    static int ejecutar(const OpcionesCLI& opciones, std::ostream& salida = std::cout, std::ostream& error = std::cerr);
-};
+    int ejecutar(const OpcionesCLI& opciones, std::ostream& salida = std::cout, std::ostream& error = std::cerr);
+}
 
 #endif // OPCIONES_CLI_HPP

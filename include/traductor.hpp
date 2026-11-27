@@ -17,21 +17,20 @@
  * 4. Mapeo determinista de registros y reglas semánticas
  * 5. Emisión de código AArch64 con metadatos explicativos
  */
-class Traductor {
-public:
+namespace Traductor {
     /**
      * @brief Traduce un programa completo en código fuente textual x86-64 a AArch64.
      * @param codigoFuente Texto del programa x86-64.
      * @return Estructura ResultadoTraduccion con el código emitido, mapeos y diagnósticos.
      */
-    static ResultadoTraduccion traducir(const std::string& codigoFuente);
+    ResultadoTraduccion traducir(const std::string& codigoFuente);
 
     /**
      * @brief Traduce una lista de instrucciones ya analizadas.
      * @param instrucciones Vector de instrucciones x86-64.
      * @return ResultadoTraduccion estructurado.
      */
-    static ResultadoTraduccion traducirInstrucciones(const std::vector<Instruccion>& instrucciones);
+    ResultadoTraduccion traducirInstrucciones(const std::vector<Instruccion>& instrucciones);
 
     /**
      * @brief Traduce una instrucción válida a su secuencia IR equivalente en AArch64.
@@ -39,7 +38,7 @@ public:
      * @param mapeoSalida Mapeo pedagógico donde se registran reglaId y explicación didáctica.
      * @return Secuencia AArch64 completa, incluida la preservacion del enlace en call.
      */
-    static std::vector<InstruccionAArch64> traducirInstruccion(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida);
-};
+    std::vector<InstruccionAArch64> traducirInstruccion(const Instruccion& instruccion, MapeoTraduccion& mapeoSalida);
+}
 
 #endif // TRADUCTOR_HPP

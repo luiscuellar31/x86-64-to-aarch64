@@ -37,15 +37,14 @@ struct Token {
 /**
  * @brief Analizador lexico (Tokenizer/Lexer) para ensamblador x86-64 simplificado.
  */
-class AnalizadorLexico {
-public:
+namespace AnalizadorLexico {
     /**
      * @brief Convierte una linea de texto en una secuencia de tokens.
      * @param textoLinea Texto a analizar.
      * @param numeroLinea Numero de linea original.
      * @return Vector de tokens reconocidos.
      */
-    static std::vector<Token> tokenizarLinea(const std::string& textoLinea, int numeroLinea = 1);
-};
+    std::vector<Token> tokenizarLinea(const std::string& textoLinea, int numeroLinea = 1);
+}
 
 #endif // ANALIZADOR_LEXICO_HPP

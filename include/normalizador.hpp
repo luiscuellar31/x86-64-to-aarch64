@@ -26,21 +26,20 @@ struct LineaNormalizada {
  * No cambia mayusculas ni separadores: el analizador lexico reconoce los registros
  * sin distinguir mayusculas y el sintactico hace lo mismo con los mnemonicos.
  */
-class Normalizador {
-public:
+namespace Normalizador {
     /**
      * @brief Quita el comentario y los espacios de los extremos de una linea.
      * @param lineaCruda Texto original de la linea.
      * @return Linea limpia, o cadena vacia si no contiene instrucciones.
      */
-    static std::string normalizarLinea(const std::string& lineaCruda);
+    std::string normalizarLinea(const std::string& lineaCruda);
 
     /**
      * @brief Normaliza un archivo o bloque completo de codigo fuente.
      * @param codigoFuente Texto completo en ensamblador x86-64.
      * @return Vector de lineas utiles con su numero de linea original.
      */
-    static std::vector<LineaNormalizada> normalizarCodigo(const std::string& codigoFuente);
-};
+    std::vector<LineaNormalizada> normalizarCodigo(const std::string& codigoFuente);
+}
 
 #endif // NORMALIZADOR_HPP

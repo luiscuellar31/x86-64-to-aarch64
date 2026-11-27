@@ -17,15 +17,14 @@
  * - Rechazar etiquetas cuyo nombre el ensamblador AArch64 leería como un registro.
  * - Reportar diagnósticos estructurados con códigos y números de línea.
  */
-class Validador {
-public:
+namespace Validador {
     /**
      * @brief Valida una instrucción individual contra las reglas del subconjunto.
      * @param instruccion Instrucción a validar.
      * @param gestor Gestor donde se acumulan los diagnósticos.
      * @return true si la instrucción es válida, false si contiene errores semánticos.
      */
-    static bool validarInstruccion(const Instruccion& instruccion, GestorDiagnosticos& gestor);
+    bool validarInstruccion(const Instruccion& instruccion, GestorDiagnosticos& gestor);
 
     /**
      * @brief Valida un programa completo representado como lista de instrucciones.
@@ -33,7 +32,7 @@ public:
      * @param gestor Gestor donde se acumulan los diagnósticos.
      * @return true si todo el programa es válido, false si existen errores.
      */
-    static bool validarPrograma(const std::vector<Instruccion>& instrucciones, GestorDiagnosticos& gestor);
-};
+    bool validarPrograma(const std::vector<Instruccion>& instrucciones, GestorDiagnosticos& gestor);
+}
 
 #endif // VALIDADOR_HPP
