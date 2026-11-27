@@ -26,13 +26,22 @@ VentanaTraductor::VentanaTraductor(QWidget* padre) : QWidget(padre) {
     setWindowTitle("Traductor x86-64 a AArch64");
     resize(1000, 700);
 
+    crearEditores();
+    crearBotones();
+    organizarVentana();
+    conectarAcciones();
+}
+
+void VentanaTraductor::crearEditores() {
     entradaX86 = new QPlainTextEdit(this);
     entradaX86->setObjectName("entradaX86");
     entradaX86->setPlaceholderText("Escribe o carga código x86-64 en sintaxis Intel/NASM.");
+
     salidaAArch64 = new QPlainTextEdit(this);
     salidaAArch64->setObjectName("salidaAArch64");
     salidaAArch64->setReadOnly(true);
     salidaAArch64->setPlaceholderText("Aquí se mostrará el código traducido.");
+
     explicaciones = new QPlainTextEdit(this);
     explicaciones->setObjectName("explicaciones");
     explicaciones->setReadOnly(true);
@@ -44,22 +53,27 @@ VentanaTraductor::VentanaTraductor(QWidget* padre) : QWidget(padre) {
     explicaciones->setFont(fuenteCodigo);
     entradaX86->setLineWrapMode(QPlainTextEdit::NoWrap);
     salidaAArch64->setLineWrapMode(QPlainTextEdit::NoWrap);
+}
 
+void VentanaTraductor::crearBotones() {
+    botonTraducir = new QPushButton("&Traducir", this);
+    botonTraducir->setObjectName("botonTraducir");
+    botonLimpiar = new QPushButton("&Limpiar", this);
+    botonLimpiar->setObjectName("botonLimpiar");
+    botonCargar = new QPushButton("&Cargar", this);
+    botonCargar->setObjectName("botonCargar");
+    botonGuardar = new QPushButton("&Guardar", this);
+    botonGuardar->setObjectName("botonGuardar");
+    // Guardar solo se habilita cuando hay una traduccion vigente.
+    botonGuardar->setEnabled(false);
+}
+
+void VentanaTraductor::organizarVentana() {
     auto* paneles = new QSplitter(Qt::Horizontal, this);
     paneles->addWidget(crearPanel("&x86-64 — entrada", entradaX86));
     paneles->addWidget(crearPanel("&AArch64 — salida", salidaAArch64));
     paneles->setStretchFactor(0, 1);
     paneles->setStretchFactor(1, 1);
-
-    auto* botonTraducir = new QPushButton("&Traducir", this);
-    botonTraducir->setObjectName("botonTraducir");
-    auto* botonLimpiar = new QPushButton("&Limpiar", this);
-    botonLimpiar->setObjectName("botonLimpiar");
-    auto* botonCargar = new QPushButton("&Cargar", this);
-    botonCargar->setObjectName("botonCargar");
-    botonGuardar = new QPushButton("&Guardar", this);
-    botonGuardar->setObjectName("botonGuardar");
-    botonGuardar->setEnabled(false);
 
     auto* acciones = new QHBoxLayout;
     acciones->addWidget(botonTraducir);
@@ -72,15 +86,19 @@ VentanaTraductor::VentanaTraductor(QWidget* padre) : QWidget(padre) {
         "Subconjunto entero de 64 bits. La salida debe revisarse según las restricciones "
         "de flags, pila e inmediatos descritas en la documentación.", this);
     restricciones->setWordWrap(true);
+
+    auto* etiquetaExplicaciones = new QLabel("&Explicaciones y diagnósticos", this);
+    etiquetaExplicaciones->setBuddy(explicaciones);
+
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(restricciones);
     layout->addWidget(paneles, 3);
     layout->addLayout(acciones);
-    auto* etiquetaExplicaciones = new QLabel("&Explicaciones y diagnósticos", this);
-    etiquetaExplicaciones->setBuddy(explicaciones);
     layout->addWidget(etiquetaExplicaciones);
     layout->addWidget(explicaciones, 1);
+}
 
+void VentanaTraductor::conectarAcciones() {
     connect(botonTraducir, &QPushButton::clicked, this, &VentanaTraductor::traducir);
     connect(botonLimpiar, &QPushButton::clicked, this, &VentanaTraductor::limpiar);
     connect(botonCargar, &QPushButton::clicked, this, &VentanaTraductor::elegirEntrada);
@@ -108,6 +126,8 @@ void VentanaTraductor::traducir() {
 }
 
 void VentanaTraductor::limpiar() {
+    // Reemplazar la seleccion cuenta como una edicion del usuario, asi que Deshacer recupera
+    // la entrada anterior. setPlainText o clear borrarian ese historial.
     entradaX86->selectAll();
     entradaX86->insertPlainText(QString());
     invalidarResultado();
@@ -145,6 +165,7 @@ bool VentanaTraductor::cargarArchivo(const QString& ruta) {
         mostrarErrorArchivo("No se pudo leer el archivo: " + archivo.errorString());
         return false;
     }
+    // Igual que en limpiar: se reemplaza la seleccion para conservar el historial de Deshacer.
     entradaX86->selectAll();
     entradaX86->insertPlainText(QString::fromUtf8(contenido));
     return true;
