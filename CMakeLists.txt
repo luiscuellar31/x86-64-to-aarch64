@@ -16,7 +16,7 @@ else()
 endif()
 
 # -----------------------------------------------------------------------------
-# Biblioteca estática con el núcleo del traductor (translator_core)
+# Biblioteca estática con el núcleo del traductor
 # -----------------------------------------------------------------------------
 add_library(traductor_nucleo STATIC
     src/texto.cpp

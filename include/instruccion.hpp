@@ -73,27 +73,32 @@ struct OperandoMemoria {
 };
 
 /**
- * @brief Representa un operando individual dentro de una instrucción x86-64 con datos semanticos.
+ * @brief Representa un operando individual dentro de una instrucción x86-64.
+ *
+ * El significado de cada campo depende de `tipo`:
+ *
+ *   tipo         valor                          valorNumerico      memoria
+ *   -----------  -----------------------------  -----------------  ----------------------------
+ *   Registro     nombre en minusculas ("rax")   sin uso            sin uso
+ *   Inmediato    literal en minusculas ("0x10") valor del literal  sin uso
+ *   Etiqueta     nombre de la etiqueta          sin uso            sin uso
+ *   Memoria      texto del acceso ("[rbp - 8]") sin uso            base, desplazamiento y ancho
+ *   Desconocido  texto que no se reconocio      sin uso            sin uso
  */
 struct Operando {
     TipoOperando tipo;
     std::string valor;
-    int64_t valorNumerico; // Valor parsed si es inmediato numerico
-    OperandoMemoria memoria; // Estructura detallada cuando tipo == TipoOperando::Memoria
+    int64_t valorNumerico;
+    OperandoMemoria memoria;
 
-    // Constructor con tipo y valor
     Operando(TipoOperando tipoOperando, const std::string& valorTexto, int64_t numero = 0);
-
-    // Constructor para operando de memoria
     Operando(const OperandoMemoria& operandoMemoria);
 
-    // Metodos semanticos de consulta
     bool esRegistro() const;
     bool esInmediato() const;
     bool esEtiqueta() const;
     bool esMemoria() const;
 
-    // Métodos auxiliares para crear operandos de forma clara
     static Operando crearRegistro(const std::string& nombreRegistro);
     // Devuelve Desconocido si el literal no es decimal/hexadecimal o excede int64_t.
     static Operando crearInmediato(const std::string& valorInmediato);
@@ -114,13 +119,9 @@ struct Instruccion {
     std::string etiqueta; // Nombre de etiqueta asociada o definida en esta linea
     std::optional<Diagnostico> errorSintactico; // Primer error de parseo de esta linea
 
-    // Constructor con código de operación y número de línea
     Instruccion(CodigoOperacion codigo, int linea = 1);
-
-    // Constructor con código, lista de operandos y número de línea
     Instruccion(CodigoOperacion codigo, const std::vector<Operando>& listaOperandos, int linea = 1);
 
-    // Métodos de consulta semantica
     bool tieneEtiqueta() const;
     bool esEtiquetaPura() const;
     bool esSalto() const;
@@ -128,9 +129,9 @@ struct Instruccion {
     bool esStack() const;
     bool esLlamada() const;
     size_t cantidadOperandos() const;
+    // Comprueba el indice: lanza std::out_of_range si la instruccion no tiene ese operando.
     const Operando& operando(size_t indice) const;
 
-    // Permite agregar un operando paso a paso
     void agregarOperando(const Operando& operando);
 };
 
