@@ -57,44 +57,38 @@ target_link_libraries(x86_64_to_aarch64 PRIVATE
 # -----------------------------------------------------------------------------
 enable_testing()
 
-add_executable(test_normalizador tests/test_normalizador.cpp)
-target_link_libraries(test_normalizador PRIVATE traductor_nucleo)
-add_test(NAME TestNormalizador COMMAND test_normalizador)
+# Las suites comprueban con assert, que Release elimina al definir NDEBUG.
+# Sin esta opcion una prueba pasaria en Release sin comprobar nada.
+function(conservar_assert nombreObjetivo)
+    if(MSVC)
+        target_compile_options(${nombreObjetivo} PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(${nombreObjetivo} PRIVATE -UNDEBUG)
+    endif()
+endfunction()
 
-add_executable(test_analizador_lexico tests/test_analizador_lexico.cpp)
-target_link_libraries(test_analizador_lexico PRIVATE traductor_nucleo)
-add_test(NAME TestAnalizadorLexico COMMAND test_analizador_lexico)
+# Registra una suite de tests/<nombreObjetivo>.cpp: ejecutable, enlace con el nucleo y prueba de CTest.
+function(agregar_prueba nombreObjetivo nombrePrueba)
+    add_executable(${nombreObjetivo} tests/${nombreObjetivo}.cpp)
+    target_link_libraries(${nombreObjetivo} PRIVATE traductor_nucleo)
+    conservar_assert(${nombreObjetivo})
+    add_test(NAME ${nombrePrueba} COMMAND ${nombreObjetivo})
+    # El objetivo de metricas depende de todas las suites registradas.
+    set(objetivosPrueba ${objetivosPrueba} ${nombreObjetivo} PARENT_SCOPE)
+endfunction()
 
-add_executable(test_analizador_sintactico tests/test_analizador_sintactico.cpp)
-target_link_libraries(test_analizador_sintactico PRIVATE traductor_nucleo)
-add_test(NAME TestAnalizadorSintactico COMMAND test_analizador_sintactico)
-
-add_executable(test_ir tests/test_ir.cpp)
-target_link_libraries(test_ir PRIVATE traductor_nucleo)
-add_test(NAME TestIR COMMAND test_ir)
-
-add_executable(test_diagnostico tests/test_diagnostico.cpp)
-target_link_libraries(test_diagnostico PRIVATE traductor_nucleo)
-add_test(NAME TestDiagnostico COMMAND test_diagnostico)
-
-add_executable(test_resultado_traduccion tests/test_resultado_traduccion.cpp)
-target_link_libraries(test_resultado_traduccion PRIVATE traductor_nucleo)
-add_test(NAME TestResultadoTraduccion COMMAND test_resultado_traduccion)
-
-add_executable(test_validador tests/test_validador.cpp)
-target_link_libraries(test_validador PRIVATE traductor_nucleo)
-add_test(NAME TestValidador COMMAND test_validador)
-
-add_executable(test_traductor tests/test_traductor.cpp)
-target_link_libraries(test_traductor PRIVATE traductor_nucleo)
-add_test(NAME TestTraductor COMMAND test_traductor)
-
-add_executable(test_cli tests/test_cli.cpp)
-target_link_libraries(test_cli PRIVATE traductor_nucleo)
+agregar_prueba(test_normalizador TestNormalizador)
+agregar_prueba(test_analizador_lexico TestAnalizadorLexico)
+agregar_prueba(test_analizador_sintactico TestAnalizadorSintactico)
+agregar_prueba(test_ir TestIR)
+agregar_prueba(test_diagnostico TestDiagnostico)
+agregar_prueba(test_resultado_traduccion TestResultadoTraduccion)
+agregar_prueba(test_validador TestValidador)
+agregar_prueba(test_traductor TestTraductor)
+agregar_prueba(test_cli TestCLI)
 target_compile_definitions(test_cli PRIVATE
     DIRECTORIO_EJEMPLOS_INVALIDOS="${CMAKE_CURRENT_SOURCE_DIR}/examples/invalidos"
 )
-add_test(NAME TestCLI COMMAND test_cli)
 
 # Comprobar el corpus en AArch64 sin depender de la arquitectura del host.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND
@@ -192,13 +186,6 @@ if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$" AND NOT CMAKE_CR
     endif()
 endif()
 
-# Las comprobaciones con assert deben ejecutarse tambien en Release.
-set(objetivosPrueba
-    test_normalizador test_analizador_lexico test_analizador_sintactico
-    test_ir test_diagnostico test_resultado_traduccion test_validador
-    test_traductor test_cli
-)
-
 option(CONSTRUIR_GUI "Construir la interfaz gráfica con Qt Widgets" OFF)
 if(CONSTRUIR_GUI)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
@@ -213,16 +200,9 @@ if(CONSTRUIR_GUI)
     add_test(NAME TestVentanaTraductor COMMAND test_ventana_traductor
         "${CMAKE_CURRENT_BINARY_DIR}/ventana_traductor.png")
     set_tests_properties(TestVentanaTraductor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
+    conservar_assert(test_ventana_traductor)
     list(APPEND objetivosPrueba test_ventana_traductor)
 endif()
-
-foreach(objetivoPrueba IN LISTS objetivosPrueba)
-    if(MSVC)
-        target_compile_options(${objetivoPrueba} PRIVATE /UNDEBUG)
-    else()
-        target_compile_options(${objetivoPrueba} PRIVATE -UNDEBUG)
-    endif()
-endforeach()
 
 add_executable(medir_corpus EXCLUDE_FROM_ALL tests/medir_corpus.cpp)
 target_link_libraries(medir_corpus PRIVATE traductor_nucleo)
