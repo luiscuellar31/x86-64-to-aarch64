@@ -13,9 +13,9 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QPlainTextEdit>
 #include <QPushButton>
-#include <QTextCursor>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <exception>
@@ -25,8 +25,12 @@ static const int kTiempoMaximoDeComprobacionMs = 3000;
 // Mismo limite de salida con el que se midio el modelo.
 static const int kMaximoDeTokens = 2048;
 
-static const char* kTextoSinLinea =
-    "Pregunta general. Con el cursor en una línea traducida o con error, la pregunta se refiere a ella.";
+static const char* kTextoSinLinea = "Pregunta general, sin línea seleccionada.";
+
+// Espacio a la derecha de la conversacion, junto a su barra de desplazamiento.
+static const int kMargenDeLaConversacion = 6;
+// Relleno horizontal del globo de la pregunta: el de la hoja de estilo, por los dos lados.
+static const int kRellenoDelGlobo = 22;
 
 // Cuerpo de la consulta en el formato de conversacion de llama-server.
 static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta, bool conRazonamiento) {
@@ -109,60 +113,131 @@ PanelAsistente::PanelAsistente(const std::filesystem::path& raizDelProyecto, int
     cargarDocumentacion(raizDelProyecto);
 }
 
+// Texto de la conversacion: se muestra tal cual, sin interpretarlo como formato, y puede
+// seleccionarse para copiarlo.
+static QLabel* crearTextoDeConversacion(QWidget* padre) {
+    auto* texto = new QLabel(padre);
+    texto->setTextFormat(Qt::PlainText);
+    texto->setWordWrap(true);
+    texto->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    return texto;
+}
+
 void PanelAsistente::crearControles() {
     pregunta = new QLineEdit(this);
     pregunta->setObjectName("preguntaAlAsistente");
-    pregunta->setPlaceholderText("Por ejemplo: ¿por qué esta línea usa tres operandos?");
+    pregunta->setPlaceholderText("Escribe tu pregunta");
     QLabel* titulo = crearTituloDeZona("A&sistente", pregunta, this);
+
+    // La pregunta enviada va en un globo a la derecha; la respuesta, a la izquierda y sin globo.
+    auto* contenido = new QWidget(this);
+    contenido->setObjectName("conversacionDelAsistente");
+    preguntaEnviada = crearTextoDeConversacion(contenido);
+    preguntaEnviada->setObjectName("preguntaEnviada");
+    contextoEnviado = crearTextoSecundario(QString(), contenido);
+    contextoEnviado->setObjectName("contextoEnviado");
+    contextoEnviado->setAlignment(Qt::AlignRight);
+    respuesta = crearTextoDeConversacion(contenido);
+    respuesta->setObjectName("respuestaDelAsistente");
+    fuentes = crearTextoDeConversacion(contenido);
+    fuentes->setObjectName("fuentesDeLaRespuesta");
+    fuentes->setProperty("secundario", true);
+    estado = crearTextoSecundario(
+        QString("Pregunta sobre el traductor o sobre la línea donde está el cursor. Responde un modelo "
+                "local en %1, con la documentación del proyecto.").arg(direccionDelServicio), contenido);
+    estado->setObjectName("estadoDelAsistente");
+    // Los mensajes de error de la red se muestran tal cual, sin interpretarlos como formato.
+    estado->setTextFormat(Qt::PlainText);
+
+    // El globo se pega a la derecha. Su ancho se fija segun el texto: con un ancho fijo, la
+    // etiqueta calcula bien las lineas que necesita.
+    auto* filaDeLaPregunta = new QHBoxLayout;
+    filaDeLaPregunta->addStretch();
+    filaDeLaPregunta->addWidget(preguntaEnviada);
+
+    auto* intercambio = new QVBoxLayout(contenido);
+    intercambio->setContentsMargins(0, 0, kMargenDeLaConversacion, 0);
+    intercambio->setSpacing(6);
+    intercambio->addLayout(filaDeLaPregunta);
+    intercambio->addWidget(contextoEnviado);
+    intercambio->addSpacing(6);
+    intercambio->addWidget(respuesta);
+    intercambio->addWidget(fuentes);
+    intercambio->addWidget(estado);
+    intercambio->addStretch();
+    preguntaEnviada->hide();
+    contextoEnviado->hide();
+    respuesta->hide();
+    fuentes->hide();
+
+    conversacion = new QScrollArea(this);
+    conversacion->setWidget(contenido);
+    conversacion->setWidgetResizable(true);
+    conversacion->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    connect(conversacion->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this](int, int maximo) {
+        if (siguiendoLaRespuesta) {
+            conversacion->verticalScrollBar()->setValue(maximo);
+        }
+    });
+
+    contexto = crearTextoSecundario(kTextoSinLinea, this);
+    contexto->setObjectName("contextoDelAsistente");
 
     botonPreguntar = new QPushButton("&Preguntar", this);
     botonPreguntar->setObjectName("botonPreguntar");
     botonPreguntar->setProperty("principal", true);
     botonCancelar = new QPushButton("Ca&ncelar", this);
     botonCancelar->setObjectName("botonCancelar");
-    // Cancelar solo se habilita mientras hay una consulta en curso.
-    botonCancelar->setEnabled(false);
-
-    contexto = crearTextoSecundario(kTextoSinLinea, this);
-    contexto->setObjectName("contextoDelAsistente");
 
     razonar = new QCheckBox("&Razonar antes de responder (más lento)", this);
     razonar->setObjectName("razonarAntesDeResponder");
 
-    estado = crearTextoSecundario(
-        QString("Responde con la documentación del proyecto y un modelo local en %1.")
-            .arg(direccionDelServicio), this);
-    estado->setObjectName("estadoDelAsistente");
-    // Los mensajes de error de la red se muestran tal cual, sin interpretarlos como formato.
-    estado->setTextFormat(Qt::PlainText);
-
-    respuesta = new QPlainTextEdit(this);
-    respuesta->setObjectName("respuestaDelAsistente");
-    respuesta->setReadOnly(true);
-    respuesta->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    respuesta->document()->setDocumentMargin(0);
-    respuesta->setPlaceholderText("Aquí se mostrará la respuesta, con los fragmentos de la documentación consultados.");
-
-    auto* filaDeAcciones = new QHBoxLayout;
-    filaDeAcciones->setSpacing(8);
-    filaDeAcciones->addStretch();
-    filaDeAcciones->addWidget(botonCancelar);
-    filaDeAcciones->addWidget(botonPreguntar);
+    auto* filaDeRedaccion = new QHBoxLayout;
+    filaDeRedaccion->setSpacing(8);
+    filaDeRedaccion->addWidget(pregunta, 1);
+    filaDeRedaccion->addWidget(botonPreguntar);
+    filaDeRedaccion->addWidget(botonCancelar);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(14, 10, 14, 10);
+    layout->setContentsMargins(14, 10, 14, 12);
     layout->setSpacing(8);
     layout->addWidget(titulo);
-    layout->addWidget(pregunta);
+    layout->addWidget(conversacion, 1);
     layout->addWidget(contexto);
+    layout->addLayout(filaDeRedaccion);
     layout->addWidget(razonar);
-    layout->addLayout(filaDeAcciones);
-    layout->addWidget(respuesta, 1);
-    layout->addWidget(estado);
 
+    mostrarConsultaEnCurso(false);
     connect(botonPreguntar, &QPushButton::clicked, this, &PanelAsistente::preguntar);
     connect(pregunta, &QLineEdit::returnPressed, this, &PanelAsistente::preguntar);
     connect(botonCancelar, &QPushButton::clicked, this, &PanelAsistente::cancelar);
+}
+
+void PanelAsistente::ajustarGloboDeLaPregunta() {
+    int anchoDisponible = conversacion->viewport()->width() - kMargenDeLaConversacion;
+    // El globo ocupa como mucho cinco sextos del ancho, para que se vea que esta a la derecha.
+    int anchoMaximo = anchoDisponible * 5 / 6;
+    int anchoDelTexto = preguntaEnviada->fontMetrics().horizontalAdvance(preguntaEnviada->text()) +
+                        kRellenoDelGlobo + 2;
+    if (anchoDelTexto > anchoMaximo) {
+        anchoDelTexto = anchoMaximo;
+    }
+    if (anchoDelTexto < 1) {
+        return;
+    }
+    preguntaEnviada->setFixedWidth(anchoDelTexto);
+}
+
+void PanelAsistente::resizeEvent(QResizeEvent* evento) {
+    QWidget::resizeEvent(evento);
+    ajustarGloboDeLaPregunta();
+}
+
+void PanelAsistente::mostrarConsultaEnCurso(bool hayConsultaEnCurso) {
+    botonPreguntar->setEnabled(!hayConsultaEnCurso);
+    botonPreguntar->setVisible(!hayConsultaEnCurso);
+    botonCancelar->setEnabled(hayConsultaEnCurso);
+    botonCancelar->setVisible(hayConsultaEnCurso);
 }
 
 void PanelAsistente::cargarDocumentacion(const std::filesystem::path& raizDelProyecto) {
@@ -172,6 +247,7 @@ void PanelAsistente::cargarDocumentacion(const std::filesystem::path& raizDelPro
         // Sin documentacion no hay con que responder; el resto de la ventana no depende de ella.
         pregunta->setEnabled(false);
         botonPreguntar->setEnabled(false);
+        razonar->setEnabled(false);
         estado->setText(QString("El asistente no está disponible: no se pudo leer la documentación (%1). "
                                 "Indica la carpeta del proyecto con --docs al iniciar la ventana.")
             .arg(QString::fromStdString(error.what())));
@@ -186,7 +262,7 @@ void PanelAsistente::fijarLineaSeleccionada(const ResultadoTraduccion& resultado
         return;
     }
     lineaSeleccionada = lineaX86;
-    contexto->setText(QString("La pregunta se referirá a la línea %1 del programa.").arg(lineaX86));
+    contexto->setText(QString("Sobre la línea %1 del programa.").arg(lineaX86));
 }
 
 void PanelAsistente::preguntar() {
@@ -197,19 +273,32 @@ void PanelAsistente::preguntar() {
     }
 
     consultaEnCurso = prepararConsulta(*recuperador, textoDeLaPregunta.toStdString(), descripcionDeLaLinea);
+    preguntaEnCurso = textoDeLaPregunta;
     lineaDeLaConsultaEnCurso = lineaSeleccionada;
     consultaConRazonamiento = razonar->isChecked();
+
+    // La pregunta pasa a la conversacion y el campo queda libre para la siguiente. El
+    // intercambio anterior se retira: ya no corresponde a esta pregunta.
+    pregunta->clear();
+    preguntaEnviada->setText(textoDeLaPregunta);
+    ajustarGloboDeLaPregunta();
+    preguntaEnviada->show();
+    contextoEnviado->setVisible(lineaDeLaConsultaEnCurso > 0);
+    contextoEnviado->setText(QString("sobre la línea %1").arg(lineaDeLaConsultaEnCurso));
     respuesta->clear();
+    respuesta->hide();
+    fuentes->clear();
+    fuentes->hide();
 
     if (!consultaEnCurso.hayMaterial) {
-        respuesta->setPlainText(QString::fromStdString(kRespuestaSinCobertura));
+        respuesta->setText(QString::fromStdString(kRespuestaSinCobertura));
+        respuesta->show();
         terminarConsulta("Respondido sin consultar al modelo: ninguna palabra de la pregunta aparece "
                          "en la documentación.");
         return;
     }
 
-    botonPreguntar->setEnabled(false);
-    botonCancelar->setEnabled(true);
+    mostrarConsultaEnCurso(true);
     canceladaPorElUsuario = false;
     comprobarServicio();
 }
@@ -261,8 +350,8 @@ void PanelAsistente::enviarConsulta() {
     estado->setText("Consultando al modelo local…");
     bytesSinProcesar.clear();
     textoDelModelo.clear();
-    caracteresMostrados = 0;
     recibioRazonamiento = false;
+    siguiendoLaRespuesta = true;
 
     QNetworkRequest solicitud(QUrl("http://" + direccionDelServicio + "/v1/chat/completions"));
     solicitud.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -305,13 +394,12 @@ void PanelAsistente::procesarEvento(const QByteArray& linea) {
 void PanelAsistente::mostrarTextoRecibido() {
     // Los espacios y saltos de linea de los extremos no se muestran hasta que les sigue mas texto.
     QString textoVisible = textoDelModelo.trimmed();
-    if (textoVisible.size() <= caracteresMostrados) {
+    if (textoVisible.size() <= respuesta->text().size()) {
         return;
     }
     estado->setText("El modelo local está respondiendo…");
-    respuesta->moveCursor(QTextCursor::End);
-    respuesta->insertPlainText(textoVisible.mid(caracteresMostrados));
-    caracteresMostrados = textoVisible.size();
+    respuesta->setText(textoVisible);
+    respuesta->show();
 }
 
 void PanelAsistente::atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp) {
@@ -337,31 +425,35 @@ void PanelAsistente::atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp) {
     leerParteDeLaRespuesta(respuestaHttp);
     procesarEvento(bytesSinProcesar);
     mostrarTextoRecibido();
-    if (caracteresMostrados == 0 && recibioRazonamiento) {
+    if (respuesta->text().isEmpty() && recibioRazonamiento) {
         fallarConsulta("El modelo agotó el límite de salida razonando y no llegó a responder. "
                        "Pregunta de nuevo sin razonamiento.");
         return;
     }
-    if (caracteresMostrados == 0) {
+    if (respuesta->text().isEmpty()) {
         fallarConsulta("El servicio contestó, pero no con una respuesta del modelo.");
         return;
     }
 
-    // El material se añade al documento sin mover la vista: el principio de la respuesta sigue a la vista.
-    QTextCursor finalDelDocumento(respuesta->document());
-    finalDelDocumento.movePosition(QTextCursor::End);
-    finalDelDocumento.insertText("\n\n" + describirMaterialEnviado(consultaEnCurso, lineaDeLaConsultaEnCurso));
+    // Los fragmentos se añaden sin mover la vista: lo ultimo que se leia de la respuesta sigue ahi.
+    siguiendoLaRespuesta = false;
+    fuentes->setText(describirMaterialEnviado(consultaEnCurso, lineaDeLaConsultaEnCurso).trimmed());
+    fuentes->show();
     terminarConsulta("Respuesta del modelo local. Puede contener errores: compárala con la documentación citada.");
 }
 
 void PanelAsistente::terminarConsulta(const QString& textoDeEstado) {
     estado->setText(textoDeEstado);
     solicitudEnCurso = nullptr;
-    botonPreguntar->setEnabled(true);
-    botonCancelar->setEnabled(false);
+    siguiendoLaRespuesta = false;
+    mostrarConsultaEnCurso(false);
 }
 
 void PanelAsistente::fallarConsulta(const QString& textoDeEstado) {
     respuesta->clear();
+    respuesta->hide();
+    if (pregunta->text().isEmpty()) {
+        pregunta->setText(preguntaEnCurso);
+    }
     terminarConsulta(textoDeEstado);
 }

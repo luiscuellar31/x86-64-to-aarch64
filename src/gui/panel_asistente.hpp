@@ -15,15 +15,20 @@ class QLabel;
 class QLineEdit;
 class QNetworkAccessManager;
 class QNetworkReply;
-class QPlainTextEdit;
 class QPushButton;
+class QScrollArea;
 
 // Tiempo maximo que el servicio puede pasar sin enviar nada antes de que la consulta se cancele.
 // Lo mas largo es la espera inicial, mientras el modelo lee la consulta: unos segundos.
 inline constexpr int kTiempoMaximoSinRespuestaMs = 60000;
 
 /**
- * @brief Panel del asistente didactico: una pregunta, la respuesta de un modelo local y su material.
+ * @brief Panel del asistente didactico: una conversacion con un modelo local sobre el traductor.
+ *
+ * Arriba se ve el intercambio vigente: la pregunta enviada, la respuesta y los fragmentos de
+ * la documentacion que recibio el modelo. Abajo se escribe la pregunta siguiente. Solo se
+ * muestra un intercambio, porque cada pregunta se responde por separado: el modelo no recibe
+ * las anteriores.
  *
  * Busca en la documentacion del proyecto los fragmentos pertinentes para la pregunta, les suma
  * los datos de la linea seleccionada y envia todo al servicio del modelo, que es un proceso
@@ -47,14 +52,26 @@ public:
     // traduccion ni diagnosticos, las preguntas se responden solo con la documentacion.
     void fijarLineaSeleccionada(const ResultadoTraduccion& resultado, int lineaX86);
 
+protected:
+    // El globo de la pregunta depende del ancho del panel.
+    void resizeEvent(QResizeEvent* evento) override;
+
 private:
+    // Conversacion: el intercambio vigente, de arriba abajo.
+    QScrollArea* conversacion;
+    QLabel* preguntaEnviada;
+    QLabel* contextoEnviado; // A que linea se referia la pregunta enviada
+    QLabel* respuesta;
+    QLabel* fuentes;         // Fragmentos que recibio el modelo
+    QLabel* estado;
+
+    // Redaccion de la pregunta siguiente.
+    QLabel* contexto;        // A que linea se referira
     QLineEdit* pregunta;
     QPushButton* botonPreguntar;
     QPushButton* botonCancelar;
     QCheckBox* razonar;
-    QLabel* contexto;
-    QLabel* estado;
-    QPlainTextEdit* respuesta;
+
     QNetworkAccessManager* red;
 
     QString direccionDelServicio; // 127.0.0.1:<puerto>
@@ -69,6 +86,7 @@ private:
     // Consulta en curso y linea a la que se refiere, tal como eran al preguntar: el cursor
     // puede moverse mientras el modelo responde.
     ConsultaPreparada consultaEnCurso;
+    QString preguntaEnCurso;
     int lineaDeLaConsultaEnCurso = 0;
     bool consultaConRazonamiento = false;
 
@@ -79,8 +97,9 @@ private:
     // Respuesta de la consulta en curso, que llega por partes.
     QByteArray bytesSinProcesar; // Final de la ultima lectura, a falta del salto de linea que cierra el evento
     QString textoDelModelo;
-    qsizetype caracteresMostrados = 0;
     bool recibioRazonamiento = false;
+    // Mientras llega la respuesta, la conversacion se desplaza para mostrar lo ultimo escrito.
+    bool siguiendoLaRespuesta = false;
 
     void crearControles();
     void cargarDocumentacion(const std::filesystem::path& raizDelProyecto);
@@ -98,9 +117,14 @@ private:
     void procesarEvento(const QByteArray& linea);
     void mostrarTextoRecibido();
 
+    // Da al globo de la pregunta el ancho de su texto, sin pasar de una parte del panel.
+    void ajustarGloboDeLaPregunta();
+    // Durante una consulta solo puede cancelarse; fuera de ella, solo puede preguntarse.
+    void mostrarConsultaEnCurso(bool hayConsultaEnCurso);
     // Deja el panel listo para otra pregunta y muestra como termino esta.
     void terminarConsulta(const QString& textoDeEstado);
-    // Termina la consulta sin respuesta. Un texto a medias se retira: podria leerse como una respuesta completa.
+    // Termina la consulta sin respuesta. Un texto a medias se retira: podria leerse como una
+    // respuesta completa. La pregunta vuelve al campo de escritura para poder repetirla.
     void fallarConsulta(const QString& textoDeEstado);
 };
 

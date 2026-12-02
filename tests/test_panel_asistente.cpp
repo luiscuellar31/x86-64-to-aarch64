@@ -10,7 +10,6 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
 #include <QTcpServer>
@@ -185,7 +184,10 @@ struct ControlesDelPanel {
     QCheckBox* razonar;
     QLabel* contexto;
     QLabel* estado;
-    QPlainTextEdit* respuesta;
+    QLabel* preguntaEnviada;
+    QLabel* contextoEnviado;
+    QLabel* respuesta;
+    QLabel* fuentes;
 
     explicit ControlesDelPanel(PanelAsistente& panel) {
         pregunta = panel.findChild<QLineEdit*>("preguntaAlAsistente");
@@ -194,14 +196,23 @@ struct ControlesDelPanel {
         razonar = panel.findChild<QCheckBox*>("razonarAntesDeResponder");
         contexto = panel.findChild<QLabel*>("contextoDelAsistente");
         estado = panel.findChild<QLabel*>("estadoDelAsistente");
-        respuesta = panel.findChild<QPlainTextEdit*>("respuestaDelAsistente");
-        assert(pregunta && botonPreguntar && botonCancelar && razonar && contexto && estado && respuesta);
+        preguntaEnviada = panel.findChild<QLabel*>("preguntaEnviada");
+        contextoEnviado = panel.findChild<QLabel*>("contextoEnviado");
+        respuesta = panel.findChild<QLabel*>("respuestaDelAsistente");
+        fuentes = panel.findChild<QLabel*>("fuentesDeLaRespuesta");
+        assert(pregunta && botonPreguntar && botonCancelar && razonar && contexto && estado);
+        assert(preguntaEnviada && contextoEnviado && respuesta && fuentes);
+    }
+
+    // Escribe la pregunta y la envia, sin esperar a la respuesta.
+    void preguntar(const QString& textoDeLaPregunta) {
+        pregunta->setText(textoDeLaPregunta);
+        botonPreguntar->click();
     }
 
     // Escribe la pregunta, la envia y espera a que el panel termine de atenderla.
     void preguntarYEsperar(const QString& textoDeLaPregunta) {
-        pregunta->setText(textoDeLaPregunta);
-        botonPreguntar->click();
+        preguntar(textoDeLaPregunta);
         assert(esperarHasta([this]() { return botonPreguntar->isEnabled(); }));
     }
 };
@@ -220,16 +231,23 @@ void probarPreguntaConRespuesta() {
     servicio.responderConElTexto("Cada push reserva 16 bytes en AArch64.\nFuentes: [1]");
     PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), 5000);
     ControlesDelPanel controles(panel);
-    assert(controles.respuesta->isReadOnly() && controles.respuesta->toPlainText().isEmpty());
-    assert(!controles.botonCancelar->isEnabled());
+    // Antes de preguntar, la conversacion solo presenta al asistente.
+    assert(controles.respuesta->text().isEmpty() && controles.preguntaEnviada->isHidden());
+    assert(!controles.botonCancelar->isEnabled() && controles.botonCancelar->isHidden());
+    assert(!controles.botonPreguntar->isHidden());
     assert(controles.estado->text().contains(QString("127.0.0.1:%1").arg(servicio.puerto())));
 
-    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
-    controles.botonPreguntar->click();
-    // Mientras se espera al modelo no se admite otra pregunta, y la consulta puede cancelarse.
-    assert(!controles.botonPreguntar->isEnabled() && controles.botonCancelar->isEnabled());
+    controles.preguntar("¿Cuánto espacio reserva un push?");
+    // La pregunta pasa a la conversacion y el campo queda libre para la siguiente.
+    assert(controles.preguntaEnviada->text() == "¿Cuánto espacio reserva un push?");
+    assert(!controles.preguntaEnviada->isHidden() && controles.pregunta->text().isEmpty());
+    assert(controles.contextoEnviado->isHidden());
+    // Mientras se espera al modelo no se admite otra pregunta, y en su lugar se ofrece cancelar.
+    assert(!controles.botonPreguntar->isEnabled() && controles.botonPreguntar->isHidden());
+    assert(controles.botonCancelar->isEnabled() && !controles.botonCancelar->isHidden());
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
-    assert(!controles.botonCancelar->isEnabled());
+    assert(!controles.botonCancelar->isEnabled() && controles.botonCancelar->isHidden());
+    assert(!controles.botonPreguntar->isHidden());
 
     // Primero se comprueba que el servicio esta listo y despues se envia la consulta.
     assert((servicio.solicitudesRecibidas == QList<QByteArray>{"GET /health", "POST /v1/chat/completions"}));
@@ -248,14 +266,15 @@ void probarPreguntaConRespuesta() {
     assert(consulta["temperature"].toInt(-1) == 0);
     assert(consulta["stream"].toBool());
 
-    // La respuesta se muestra con la lista numerada de los fragmentos que recibio el modelo.
-    QString mostrado = controles.respuesta->toPlainText();
-    assert(mostrado.startsWith("Cada push reserva 16 bytes en AArch64.\nFuentes: [1]"));
-    assert(mostrado.contains("Fragmentos de la documentación que recibió el modelo:"));
-    assert(mostrado.contains("\n[1] ") && mostrado.contains("\n[5] ") && !mostrado.contains("[6]"));
-    // De cada fragmento, el archivo y el titulo de su seccion.
-    assert(mostrado.contains(".md · ") && !mostrado.contains("docs/"));
-    assert(!mostrado.contains("datos de la línea"));
+    // La respuesta es el texto del modelo. Debajo, aparte, la lista numerada de los fragmentos
+    // que recibio, con el archivo y el titulo de la seccion de cada uno.
+    assert(controles.respuesta->text() == "Cada push reserva 16 bytes en AArch64.\nFuentes: [1]");
+    QString material = controles.fuentes->text();
+    assert(!controles.fuentes->isHidden());
+    assert(material.startsWith("Fragmentos de la documentación que recibió el modelo:\n[1] "));
+    assert(material.contains("\n[5] ") && !material.contains("[6]"));
+    assert(material.contains(".md · ") && !material.contains("docs/"));
+    assert(!material.contains("datos de la línea"));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
 
     // Intro en el campo pregunta igual que el boton.
@@ -263,14 +282,14 @@ void probarPreguntaConRespuesta() {
     servicio.responderConElTexto("rax se representa con x0.\nFuentes: [2]");
     controles.pregunta->setText("¿Qué registro representa a rax?");
     assert(QMetaObject::invokeMethod(controles.pregunta, "returnPressed"));
-    assert(esperarHasta([&controles]() { return controles.respuesta->toPlainText().startsWith("rax se"); }));
+    assert(esperarHasta([&controles]() { return controles.respuesta->text().startsWith("rax se"); }));
     assert(servicio.solicitudesRecibidas.size() == 2);
 
     // Una pregunta vacia no se envia.
     servicio.solicitudesRecibidas.clear();
     controles.preguntarYEsperar("   ");
     assert(servicio.solicitudesRecibidas.isEmpty());
-    assert(controles.respuesta->toPlainText().startsWith("rax se"));
+    assert(controles.respuesta->text().startsWith("rax se"));
 }
 
 void probarTextoProgresivo() {
@@ -289,33 +308,34 @@ void probarTextoProgresivo() {
     PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), limiteSinRespuestaMs);
     ControlesDelPanel controles(panel);
 
-    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
-    controles.botonPreguntar->click();
+    controles.preguntar("¿Cuánto espacio reserva un push?");
 
     // A media respuesta ya se ve el principio, sin los saltos de linea iniciales y sin el material.
-    assert(esperarHasta([&controles]() { return controles.respuesta->toPlainText().contains("push"); }));
-    QString aMedias = controles.respuesta->toPlainText();
-    assert(aMedias.startsWith("La instrucci") && !aMedias.contains("Fuentes") && !aMedias.contains("Fragmentos"));
+    assert(esperarHasta([&controles]() { return controles.respuesta->text().contains("push"); }));
+    QString aMedias = controles.respuesta->text();
+    assert(aMedias.startsWith("La instrucci") && !aMedias.contains("Fuentes"));
+    assert(controles.fuentes->isHidden());
     assert(!controles.botonPreguntar->isEnabled());
     assert(controles.estado->text().contains("está respondiendo"));
 
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
-    QString completa = controles.respuesta->toPlainText();
-    assert(completa.startsWith("La instrucción `push` reserva dieciséis bytes en la pila de AArch64, "
-                               "y `pop` los libera después.\nFuentes: [1]\n\n"
-                               "Fragmentos de la documentación que recibió el modelo:\n[1] "));
+    assert(controles.respuesta->text() == "La instrucción `push` reserva dieciséis bytes en la pila de AArch64, "
+                                          "y `pop` los libera después.\nFuentes: [1]");
+    assert(controles.fuentes->text().startsWith("Fragmentos de la documentación que recibió el modelo:\n[1] "));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
 
     // Si el servicio enmudece a media respuesta, la consulta se cancela y el texto a medias se retira.
     servicio.bytesPorTrozo = 200;
     servicio.pausaEntreTrozosMs = 900;
-    controles.pregunta->setText("¿Cuánto espacio libera un pop?");
-    controles.botonPreguntar->click();
-    assert(esperarHasta([&controles]() { return !controles.respuesta->toPlainText().isEmpty(); }));
+    controles.preguntar("¿Cuánto espacio libera un pop?");
+    assert(esperarHasta([&controles]() { return !controles.respuesta->text().isEmpty(); }));
     assert(!controles.botonPreguntar->isEnabled());
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
     assert(controles.estado->text().contains("sin enviar nada y la consulta se canceló"));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty() && controles.respuesta->isHidden());
+    // La pregunta sigue a la vista en la conversacion y vuelve al campo, para poder repetirla.
+    assert(controles.preguntaEnviada->text() == "¿Cuánto espacio libera un pop?");
+    assert(controles.pregunta->text() == "¿Cuánto espacio libera un pop?");
 }
 
 void probarCancelacion() {
@@ -326,37 +346,38 @@ void probarCancelacion() {
     ControlesDelPanel controles(panel);
 
     // El servicio recibe la consulta y no contesta: cancelar devuelve el panel de inmediato.
-    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
-    controles.botonPreguntar->click();
+    controles.preguntar("¿Cuánto espacio reserva un push?");
     assert(esperarHasta([&servicio]() { return servicio.solicitudesRecibidas.size() == 2; }));
     assert(controles.botonCancelar->isEnabled() && !controles.botonPreguntar->isEnabled());
     controles.botonCancelar->click();
     assert(controles.botonPreguntar->isEnabled() && !controles.botonCancelar->isEnabled());
     assert(controles.estado->text() == "Consulta cancelada.");
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 
     // Cancelada a media respuesta, el texto ya mostrado se retira.
     servicio.contestaLaConsulta = true;
     servicio.responderConElTexto("Cada push reserva 16 bytes en la pila.\nFuentes: [1]");
     servicio.bytesPorTrozo = 200;
     servicio.pausaEntreTrozosMs = 2000;
+    // La pregunta cancelada volvio al campo de escritura: basta enviarla de nuevo.
+    assert(controles.pregunta->text() == "¿Cuánto espacio reserva un push?");
     controles.botonPreguntar->click();
-    assert(esperarHasta([&controles]() { return !controles.respuesta->toPlainText().isEmpty(); }));
+    assert(esperarHasta([&controles]() { return !controles.respuesta->text().isEmpty(); }));
     controles.botonCancelar->click();
     assert(controles.estado->text() == "Consulta cancelada.");
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
     assert(controles.botonPreguntar->isEnabled() && !controles.botonCancelar->isEnabled());
 
     // Tambien puede cancelarse mientras se comprueba si el servicio esta listo, y despues de
     // cancelar el panel atiende otra pregunta con normalidad.
     servicio.pausaEntreTrozosMs = 0;
     servicio.solicitudesRecibidas.clear();
-    controles.botonPreguntar->click();
+    controles.preguntar("¿Cuánto espacio reserva un push?");
     controles.botonCancelar->click();
     assert(controles.estado->text() == "Consulta cancelada.");
     assert(controles.botonPreguntar->isEnabled());
     controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
-    assert(controles.respuesta->toPlainText().startsWith("Cada push reserva 16 bytes en la pila."));
+    assert(controles.respuesta->text().startsWith("Cada push reserva 16 bytes en la pila."));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
 }
 
@@ -373,27 +394,26 @@ void probarRazonamientoOpcional() {
     assert(!controles.razonar->isChecked());
 
     controles.razonar->setChecked(true);
-    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
-    controles.botonPreguntar->click();
+    controles.preguntar("¿Cuánto espacio reserva un push?");
 
     // Mientras razona, el panel lo indica y todavia no muestra nada.
     assert(esperarHasta([&controles]() { return controles.estado->text().contains("razonando"); }));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
 
     // La consulta pide razonar con una cota, y el razonamiento no forma parte de la respuesta.
     QJsonObject consulta = QJsonDocument::fromJson(servicio.ultimaConsultaRecibida).object();
     assert(consulta["chat_template_kwargs"].toObject()["enable_thinking"].toBool());
     assert(consulta["thinking_budget_tokens"].toInt() == kTokensDeRazonamiento);
-    assert(controles.respuesta->toPlainText().startsWith("Cada push reserva 16 bytes.\nFuentes: [1]\n\nFragmentos"));
-    assert(!controles.respuesta->toPlainText().contains("Thinking"));
+    assert(controles.respuesta->text() == "Cada push reserva 16 bytes.\nFuentes: [1]");
+    assert(controles.fuentes->text().startsWith("Fragmentos") && !controles.fuentes->text().contains("Thinking"));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
 
     // Si el modelo gasta todo el limite de salida razonando, no hay respuesta que mostrar.
     servicio.responderConElTexto("", "Thinking Process: this goes on and on without reaching an answer.");
     controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
     assert(controles.estado->text().contains("agotó el límite de salida razonando"));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 
     // Ese aviso no se arrastra a la consulta siguiente, que falla por otro motivo.
     servicio.flujoDeLaRespuesta = "{\"sin\":\"eventos\"}";
@@ -428,26 +448,29 @@ void probarPreguntaSobreUnaLinea() {
     assert(mensaje.contains("Instrucción x86-64 de la línea 2:\nadd rax, rbx"));
     assert(mensaje.contains("Regla aplicada: ARITH_ADD_REG"));
     assert(mensaje.contains("add x0, x0, x19"));
-    assert(controles.respuesta->toPlainText().contains("También recibió los datos de la línea 2 del programa."));
+    assert(controles.fuentes->text().contains("También recibió los datos de la línea 2 del programa."));
+    // El globo de la pregunta dice a que linea se referia.
+    assert(!controles.contextoEnviado->isHidden() && controles.contextoEnviado->text().contains("línea 2"));
 
     // Un comentario no tiene nada que describir: la pregunta vuelve a ser general.
     panel.fijarLineaSeleccionada(resultado, 1);
     assert(controles.contexto->text().contains("Pregunta general"));
     controles.preguntarYEsperar("¿Cómo se traduce ret?");
     assert(mensajeDeUsuario(servicio.ultimaConsultaRecibida).contains("LÍNEA SELECCIONADA\n\n(ninguna)"));
-    assert(!controles.respuesta->toPlainText().contains("datos de la línea"));
+    assert(!controles.fuentes->text().contains("datos de la línea"));
+    assert(controles.contextoEnviado->isHidden());
 
     // Una linea rechazada lleva su diagnostico. La respuesta conserva la linea por la que se
     // pregunto aunque el cursor se mueva mientras el modelo responde.
     ResultadoTraduccion rechazado = Traductor::traducir("mov eax, 1\nret\n");
     assert(!rechazado.esExitoso());
     panel.fijarLineaSeleccionada(rechazado, 1);
-    controles.pregunta->setText("¿Por qué se rechaza?");
-    controles.botonPreguntar->click();
+    controles.preguntar("¿Por qué se rechaza?");
     panel.fijarLineaSeleccionada(rechazado, 2);
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
     assert(mensajeDeUsuario(servicio.ultimaConsultaRecibida).contains("[E021]"));
-    assert(controles.respuesta->toPlainText().contains("datos de la línea 1 del programa"));
+    assert(controles.fuentes->text().contains("datos de la línea 1 del programa"));
+    assert(controles.contextoEnviado->text().contains("línea 1"));
 }
 
 void probarPreguntaSinMaterial() {
@@ -458,7 +481,8 @@ void probarPreguntaSinMaterial() {
 
     // Ninguna palabra de la pregunta aparece en la base: se declina sin consultar al modelo.
     controles.preguntarYEsperar("¿Quién ganó el mundial?");
-    assert(controles.respuesta->toPlainText() == QString::fromStdString(kRespuestaSinCobertura));
+    assert(controles.respuesta->text() == QString::fromStdString(kRespuestaSinCobertura));
+    assert(controles.preguntaEnviada->text() == "¿Quién ganó el mundial?" && controles.fuentes->isHidden());
     assert(controles.estado->text().contains("sin consultar al modelo"));
     assert(servicio.solicitudesRecibidas.isEmpty());
 }
@@ -470,7 +494,7 @@ void probarFallosDelServicio() {
     PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), 5000);
     ControlesDelPanel controles(panel);
     controles.preguntarYEsperar("¿Cómo se traduce push?");
-    assert(controles.respuesta->toPlainText().startsWith("Una respuesta anterior."));
+    assert(controles.respuesta->text().startsWith("Una respuesta anterior."));
 
     // Mientras el modelo se carga, el panel lo dice y no envia la consulta. La respuesta
     // anterior se retira: ya no corresponde a la pregunta escrita.
@@ -479,26 +503,27 @@ void probarFallosDelServicio() {
     controles.preguntarYEsperar("¿Cómo se traduce pop?");
     assert(controles.estado->text().contains("todavía se está cargando"));
     assert((servicio.solicitudesRecibidas == QList<QByteArray>{"GET /health"}));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty() && controles.fuentes->text().isEmpty());
+    assert(controles.respuesta->isHidden() && controles.fuentes->isHidden());
 
     // El servicio falla al atender la consulta.
     servicio.codigoDeSalud = 200;
     servicio.codigoDeLaConsulta = 500;
     controles.preguntarYEsperar("¿Cómo se traduce pop?");
     assert(controles.estado->text().contains("La consulta al servicio del modelo falló"));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 
     // El servicio contesta algo que no es una respuesta del modelo.
     servicio.codigoDeLaConsulta = 200;
     servicio.flujoDeLaRespuesta = "{\"sin\":\"eventos\"}";
     controles.preguntarYEsperar("¿Cómo se traduce pop?");
     assert(controles.estado->text().contains("no con una respuesta del modelo"));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 
     // Tras los fallos, el panel sigue atendiendo preguntas.
     servicio.responderConElTexto("pop libera 16 bytes.\nFuentes: [1]");
     controles.preguntarYEsperar("¿Cómo se traduce pop?");
-    assert(controles.respuesta->toPlainText().startsWith("pop libera 16 bytes."));
+    assert(controles.respuesta->text().startsWith("pop libera 16 bytes."));
 }
 
 void probarQueLaConsultaNoSigueRedirecciones() {
@@ -516,7 +541,7 @@ void probarQueLaConsultaNoSigueRedirecciones() {
     assert(servicio.solicitudesRecibidas.size() == 2);
     assert(otroDestino.solicitudesRecibidas.isEmpty());
     assert(controles.estado->text().contains("no con una respuesta del modelo"));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 }
 
 void probarServicioApagado() {
@@ -528,7 +553,7 @@ void probarServicioApagado() {
     controles.preguntarYEsperar("¿Cómo se traduce push?");
     assert(controles.estado->text().contains("El asistente no está disponible"));
     assert(controles.estado->text().contains(QString("127.0.0.1:%1").arg(puerto)));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 }
 
 void probarRespuestaQueTardaDemasiado() {
@@ -541,7 +566,7 @@ void probarRespuestaQueTardaDemasiado() {
     controles.preguntarYEsperar("¿Cómo se traduce push?");
     assert(servicio.solicitudesRecibidas.size() == 2);
     assert(controles.estado->text().contains("más de 1 segundos sin enviar nada y la consulta se canceló"));
-    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.respuesta->text().isEmpty());
 }
 
 void probarDocumentacionIlegible() {
