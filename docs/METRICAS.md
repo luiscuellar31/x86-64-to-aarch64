@@ -19,7 +19,7 @@ El objetivo `metricas` construye los ejecutables necesarios y produce estos arch
 
 El informe del corpus usa la biblioteca del traductor. Lee los archivos `.s` de `examples/validos/`, `examples/invalidos/` y `tests/funcionales/`, ordenados por nombre dentro de cada carpeta. Si una clasificación cambia, una carpeta no contiene programas, falla la lectura o falla una prueba, el objetivo termina con error. Los informes generados permanecen en el directorio de construcción, fuera de Git.
 
-Las pruebas de ensamblado y ejecución se registran según las herramientas y el host disponibles, como explica el [README](../README.md#ejecución-de-las-pruebas). Los resultados deben compararse junto con esa configuración: un 100 % con menos pruebas registradas no implica haber realizado los mismos controles.
+Las suites del validador comprueban además los controles de flags, codificación y pila con casos propios. Las pruebas de ensamblado y ejecución se registran según las herramientas y el host disponibles, como explica el [README](../README.md#ejecución-de-las-pruebas). Los resultados deben compararse junto con esa configuración: un 100 % con menos pruebas registradas no implica haber realizado los mismos controles.
 
 Si se habilita `CONSTRUIR_GUI`, se añade una prueba de la ventana. La medición de referencia de abajo corresponde a la configuración sin interfaz gráfica; el XML registra la cantidad real de pruebas en cada construcción.
 
@@ -34,21 +34,21 @@ Si se habilita `CONSTRUIR_GUI`, se añade una prueba de la ventana. La medición
 
 ## Medición de referencia
 
-Medición del 1 de diciembre de 2026, con AppleClang 21 en macOS arm64 y ejecución x86-64 mediante Rosetta disponible. Las reglas del núcleo y la matriz corresponden a `a0050d6`.
+Medición del 1 de diciembre de 2026, con AppleClang 21 en macOS arm64 y ejecución x86-64 mediante Rosetta disponible. Las reglas del núcleo y la matriz corresponden a `0df2028`.
 
 | Indicador | Resultado |
 | --- | ---: |
 | Mnemónicos con reglas implementadas | 18 |
 | Formas documentadas | 27 |
-| Programas medidos | 31 |
+| Programas medidos | 35 |
 | Ejemplos válidos aceptados | 9 de 9 |
-| Funciones del experimento aceptadas | 6 de 6 |
-| Archivos inválidos rechazados | 16 de 16 |
-| Pruebas CTest aprobadas en Debug | 25 de 25 (100 %) |
-| Pruebas CTest aprobadas en Release con UBSan para el núcleo | 25 de 25 (100 %) |
+| Funciones del experimento aceptadas | 7 de 7 |
+| Archivos inválidos rechazados | 19 de 19 |
+| Pruebas CTest aprobadas en Debug | 28 de 28 (100 %) |
+| Pruebas CTest aprobadas en Release con UBSan para el núcleo | 28 de 28 (100 %) |
 | Pruebas fallidas u omitidas en cada configuración | 0 |
 
-En cada configuración se ejecutaron nueve suites del núcleo y la CLI, nueve controles de ensamblado, una prueba nativa de llamadas y seis comparaciones funcionales. Estas últimas usan 16 pares de entradas, repetidos tres veces por función: 288 resultados comparados por configuración. Sus ejecutables auxiliares se compilan por separado para cada arquitectura; UBSan se aplica a la construcción del núcleo y sus suites.
+En cada configuración se ejecutaron once suites del núcleo y la CLI, nueve controles de ensamblado, una prueba nativa de llamadas y siete comparaciones funcionales. Estas últimas usan 16 pares de entradas, repetidos tres veces por función: 336 resultados comparados por configuración. Sus ejecutables auxiliares se compilan por separado para cada arquitectura; UBSan se aplica a la construcción del núcleo y sus suites.
 
 Los informes del corpus de Debug y Release coinciden exactamente. Los resultados JUnit y los logs completos quedan en los respectivos directorios de construcción; esta tabla es una referencia fechada y debe actualizarse si cambian el corpus, la matriz o las pruebas.
 
@@ -61,7 +61,7 @@ Los informes del corpus de Debug y Release coinciden exactamente. Los resultados
 | `examples/validos` | `03_programa_simple.s` | 5 | 5 |
 | `examples/validos` | `04_operaciones_logicas.s` | 6 | 6 |
 | `examples/validos` | `05_control_flujo.s` | 7 | 7 |
-| `examples/validos` | `06_memoria_local.s` | 7 | 7 |
+| `examples/validos` | `06_memoria_local.s` | 12 | 12 |
 | `examples/validos` | `07_stack_prologo_epilogo.s` | 9 | 9 |
 | `examples/validos` | `08_llamadas_funciones.s` | 7 | 9 |
 | `examples/validos` | `09_llamadas_anidadas.s` | 14 | 20 |
@@ -71,8 +71,9 @@ Los informes del corpus de Debug y Release coinciden exactamente. Los resultados
 | `tests/funcionales` | `llamadas.s` | 9 | 13 |
 | `tests/funcionales` | `logica.s` | 5 | 5 |
 | `tests/funcionales` | `memoria_local.s` | 11 | 11 |
+| `tests/funcionales` | `memoria_rsp.s` | 10 | 10 |
 
-Los 16 programas rechazados generan cero instrucciones AArch64. Su conteo de AST y el diagnóstico individual se conservan en `CORPUS.md`.
+Los 19 programas rechazados generan cero instrucciones AArch64. Su conteo de AST y el diagnóstico individual se conservan en `CORPUS.md`.
 
 ### Rechazos comprobados en el corpus
 
@@ -84,11 +85,14 @@ Cada archivo inválido contiene un error esperado. Las pruebas comprueban su có
 | `E014` | 3 | Forma de memoria inválida, base ajena a `rbp`/`rsp` y uso excluido de `rsp` como dato. |
 | `E021` | 4 | Registros de 8, 16 y 32 bits y operando inválido de stack. |
 | `E022` | 1 | Demasiados operandos. |
+| `E025` | 1 | Inmediato que la instrucción AArch64 no puede codificar. |
 | `E030` | 2 | Sintaxis AT&T y direccionamiento complejo. |
 | `E040` | 1 | Llamada a una etiqueta no definida. |
 | `E041` | 1 | Etiqueta duplicada. |
+| `E050` | 1 | Salto condicional que consulta las flags de una resta en lugar de un `cmp`. |
+| `E060` | 1 | Acceso a la pila cuya posición cambia en AArch64. |
 
-La suite del traductor comprueba también 28 entradas rechazadas fuera de estos archivos, incluidas AVX y llamadas indirectas. Ese conjunto tiene categorías en común con el corpus; no se suma para afirmar que se cubren 44 categorías distintas.
+La suite del traductor comprueba también 28 entradas rechazadas fuera de estos archivos, incluidas AVX y llamadas indirectas. Ese conjunto tiene categorías en común con el corpus; no se suma para afirmar que se cubren 47 categorías distintas.
 
 ## Casos fuera del soporte y restricciones semánticas
 

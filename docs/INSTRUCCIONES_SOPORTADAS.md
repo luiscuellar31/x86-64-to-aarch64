@@ -70,6 +70,6 @@ Una instrucción AArch64 ocupa 32 bits, así que sólo admite ciertos inmediatos
 | `and`, `orr`, `eor` con `#imm` | Inmediato lógico: un patrón de 2, 4, 8, 16, 32 o 64 bits, repetido hasta llenar los 64, con un único bloque contiguo de unos. | `0`, `-1`, `5` |
 | `ldr`, `str` con `[base, #disp]` | De -256 a 255, o un múltiplo de 8 entre 0 y 32760. | `-257`, `257`, `32768` |
 
-Los cuatro límites se contrastaron con el ensamblador integrado de Clang para `aarch64-unknown-linux-gnu`: el validador y el ensamblador coincidieron en los 131 722 casos probados, entre ellos todos los inmediatos lógicos de 64 bits.
+Los cuatro límites se contrastaron una vez con el ensamblador integrado de Clang para `aarch64-unknown-linux-gnu`: el validador y el ensamblador coincidieron en los 131 722 casos probados, entre ellos todos los inmediatos lógicos de 64 bits. Ese contraste fue puntual y no forma parte de la suite automatizada; las pruebas de `tests/test_codificacion.cpp` fijan los valores de cada borde.
 
 El control sólo rechaza. No expande un valor grande en varias instrucciones.

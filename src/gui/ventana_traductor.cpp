@@ -83,8 +83,8 @@ void VentanaTraductor::organizarVentana() {
     acciones->addStretch();
 
     auto* restricciones = new QLabel(
-        "Subconjunto entero de 64 bits. La salida debe revisarse según las restricciones "
-        "de flags, pila e inmediatos descritas en la documentación.", this);
+        "Subconjunto entero de 64 bits. Un programa cuya traducción no sería equivalente por "
+        "sus flags, su uso de la pila o sus inmediatos se rechaza con un diagnóstico.", this);
     restricciones->setWordWrap(true);
 
     auto* etiquetaExplicaciones = new QLabel("&Explicaciones y diagnósticos", this);

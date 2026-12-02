@@ -88,6 +88,10 @@ x86-64-to-aarch64/
 │   ├── ir_aarch64.hpp
 │   ├── tabla_registros.hpp
 │   ├── validador.hpp
+│   ├── codificacion_aarch64.hpp
+│   ├── flujo_control.hpp
+│   ├── analisis_flags.hpp
+│   ├── analisis_pila.hpp
 │   ├── traductor.hpp
 │   ├── diagnostico.hpp
 │   ├── resultado_traduccion.hpp
@@ -165,7 +169,7 @@ La entrada admite edición y carga de archivos UTF-8. **Traducir** llama a `Trad
 
 Cargar y Limpiar conservan el historial de deshacer del editor: se puede recuperar la entrada anterior con Deshacer. La recuperación vuelve a requerir una traducción para generar y guardar la salida correspondiente.
 
-La ventana muestra las restricciones conocidas de flags, pila e inmediatos. Produce ensamblador textual con el alcance descrito en [METRICAS.md](docs/METRICAS.md). Las explicaciones y los diagnósticos proceden del núcleo; la interfaz no contiene reglas de traducción.
+La ventana indica que los programas fuera del subconjunto se rechazan con un diagnóstico. Produce ensamblador textual con el alcance descrito en [METRICAS.md](docs/METRICAS.md). Las explicaciones y los diagnósticos proceden del núcleo; la interfaz no contiene reglas de traducción.
 
 Con `CONSTRUIR_GUI=ON`, CTest añade `TestVentanaTraductor`, que comprueba los paneles, traducción, rechazo, invalidación de resultados, carga y guardado. Se ejecuta con `QT_QPA_PLATFORM=offscreen` y genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual. Los diálogos nativos de selección de archivos requieren comprobación manual.
 
