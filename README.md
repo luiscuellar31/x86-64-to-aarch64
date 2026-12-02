@@ -81,6 +81,7 @@ x86-64-to-aarch64/
 │   ├── ALCANCE_ABI.md
 │   ├── METRICAS.md
 │   ├── ASISTENTE_DIDACTICO.md
+│   ├── EVALUACION_ASISTENTE.md
 │   └── conocimiento/       # Base de conocimiento del asistente: índice y documentos generados
 ├── include/                # Encabezados públicos de la biblioteca traductor_nucleo
 │   ├── texto.hpp
@@ -165,7 +166,16 @@ Este objetivo construye los ejecutables necesarios, mide los programas del corpu
 cmake --build build --target conocimiento
 ```
 
-CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo, y `TestAsistente`, que comprueba la división de la base en fragmentos y que cada una de las 50 preguntas de evaluación tiene respaldo en la documentación o en el traductor. El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y todavía no está implementado.
+CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo, y `TestAsistente`, que comprueba la división de la base en fragmentos, la búsqueda en ella y que cada una de las 50 preguntas de evaluación tiene respaldo en la documentación o en el traductor.
+
+La búsqueda ordena los fragmentos por las palabras que comparten con la pregunta, sin usar ningún modelo. Para medirla con las preguntas de evaluación:
+
+```bash
+cmake --build build --target medir_recuperacion
+./build/medir_recuperacion .
+```
+
+El método y los resultados están en [EVALUACION_ASISTENTE.md](docs/EVALUACION_ASISTENTE.md). El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md); la consulta al modelo todavía no está implementada.
 
 ### Interfaz gráfica opcional
 

@@ -1,6 +1,6 @@
 # Asistente Didáctico Local
 
-Este documento especifica el asistente que responderá preguntas sobre la traducción con un modelo de lenguaje local. **Es una especificación: el asistente todavía no está implementado.** Define qué debe cumplir y cómo se comprobará cada punto.
+Este documento especifica el asistente que responderá preguntas sobre la traducción con un modelo de lenguaje local. **Es una especificación: el asistente todavía no responde preguntas.** Define qué debe cumplir y cómo se comprobará cada punto. Las piezas que no necesitan un modelo ya existen y se prueban: la base de conocimiento, la búsqueda en ella y las preguntas de evaluación.
 
 ---
 
@@ -81,7 +81,7 @@ Respuesta y referencias, mostradas en la ventana
 | :--- | :--- | :--- |
 | Núcleo `traductor_nucleo` | Biblioteca actual, sin cambios | Traduce y entrega los mapeos y diagnósticos que sirven de contexto. No conoce al asistente. |
 | Base de conocimiento | Documentos Markdown del repositorio, enumerados en [conocimiento/INDICE.md](conocimiento/INDICE.md) | Es lo único que el asistente puede citar. |
-| Recuperador | Biblioteca C++ nueva, sin red ni modelo | Divide los documentos en fragmentos por encabezado y devuelve los más pertinentes para una pregunta mediante coincidencia léxica. |
+| Recuperador | Biblioteca `asistente`, en C++, sin red ni modelo | Divide los documentos en fragmentos por encabezado y devuelve los más pertinentes para una pregunta mediante coincidencia léxica. |
 | Compositor de la consulta | Junto al recuperador | Reúne las instrucciones fijas, los fragmentos, el contexto de la línea y la pregunta en el mensaje que recibe el modelo. |
 | Servicio del modelo | `llama-server`, de llama.cpp, como proceso separado | Carga el modelo y genera la respuesta. Es la única pieza que no es código del proyecto. |
 | Cliente | En la ventana, con el módulo de red de Qt | Consulta si el servicio está listo, envía el mensaje y muestra la respuesta con sus referencias. |
@@ -105,7 +105,7 @@ Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejec
 1. **La recuperación es código del proyecto, en C++.** Mantiene una sola cadena de herramientas y permite probar la búsqueda con CTest, sin modelo. El único proceso externo es el que ejecuta el modelo.
 2. **El modelo se sirve aparte en lugar de enlazarse a la aplicación.** Así el núcleo y la CLI no adquieren dependencias (R3), la ventana funciona sin él (R4) y cambiar de modelo no exige recompilar (R8).
 3. **El usuario inicia el servicio.** En la primera versión la ventana sólo comprueba si responde. Arrancarlo y detenerlo desde la ventana queda como mejora posterior.
-4. **Búsqueda léxica antes que vectores.** La documentación es pequeña y usa un vocabulario técnico estable: nombres de instrucciones, registros, reglas y códigos de diagnóstico. Si la medición muestra que no basta, se evalúan los vectores.
+4. **Búsqueda léxica antes que vectores.** La documentación es pequeña y usa un vocabulario técnico estable: nombres de instrucciones, registros, reglas y códigos de diagnóstico. Si la medición muestra que no basta, se evalúan los vectores. El método y la medición están en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
 5. **Cada pregunta es independiente.** No hay historial de conversación. La pregunta lleva consigo todo su contexto.
 
 ### 5.5. Qué contiene una consulta
@@ -123,7 +123,7 @@ Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejec
 | :--- | :--- |
 | El servicio no responde | La ventana indica que el asistente no está disponible. El resto de la ventana no cambia. |
 | El modelo todavía se está cargando | La ventana lo indica y no envía la consulta. |
-| Ningún fragmento es pertinente | El asistente responde que la documentación no cubre la pregunta, sin consultar al modelo. |
+| La búsqueda no devuelve ningún fragmento, porque ninguna palabra de la pregunta aparece en la base | El asistente responde que la documentación no cubre la pregunta, sin consultar al modelo. |
 | La respuesta tarda demasiado | La consulta se cancela y se informa. |
 
 ---
@@ -176,7 +176,7 @@ Si se cambia un documento o una regla y una pregunta pierde su respaldo, la prue
 
 ### 7.4. Cómo se usarán
 
-- **Para la búsqueda:** una pregunta de las categorías A o C está bien resuelta si entre los fragmentos recuperados figura el de la sección citada.
+- **Para la búsqueda:** en una pregunta de las categorías A o C se mira si entre los fragmentos recuperados figura el de la sección citada, y si esos fragmentos contienen los datos esperados.
 - **Para los modelos:** una respuesta cuenta como correcta si menciona los datos esperados, o si declina o pide aclaración cuando eso es lo esperado.
 
 El criterio automático es mínimo: comprueba que un dato aparece, no que la explicación sea buena. La comparación de modelos lo complementará con una revisión de las respuestas.

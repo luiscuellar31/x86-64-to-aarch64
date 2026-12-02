@@ -25,7 +25,7 @@ Cada instrucción de origen conserva un único `MapeoTraduccion`, que registra t
 
 La ventana opcional `VentanaTraductor`, en `src/gui/`, usa Qt Widgets y llama directamente a `Traductor::traducir`. Muestra el código generado, las explicaciones formateadas y los diagnósticos de `ResultadoTraduccion`. Con los mapeos de ese mismo resultado resalta las líneas AArch64 que corresponden a la línea x86-64 del cursor y muestra la regla aplicada. Un globo por línea, en cualquiera de los dos paneles, presenta la instrucción, su traducción, la regla y la correspondencia de registros. Ante un rechazo marca las líneas con error y muestra los diagnósticos con la categoría y la sugerencia que les asigna el núcleo. Conserva la carga y el guardado en la interfaz, y descarta la salida anterior cuando cambia la entrada. Qt se enlaza únicamente con los ejecutables gráficos; `traductor_nucleo` permanece independiente de esa biblioteca.
 
-El asistente didáctico local, que responderá preguntas con un modelo de lenguaje ejecutado en el propio equipo, está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y todavía no forma parte del código. Su diseño lo mantiene fuera del núcleo: la traducción no depende de él.
+El asistente didáctico local, que responderá preguntas con un modelo de lenguaje ejecutado en el propio equipo, está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md). Sus piezas sin modelo ya forman parte del código; la consulta al modelo y su lugar en la ventana, todavía no. Su diseño lo mantiene fuera del núcleo: la traducción no depende de él.
 
 ---
 
@@ -35,7 +35,7 @@ A medida que el proyecto avance, los archivos se organizan de la siguiente maner
 
 - `src/`: Código fuente del núcleo del traductor y punto de entrada.
 - `src/gui/`: Ventana de doble panel y punto de entrada gráfico opcional.
-- `src/asistente/`: Biblioteca `asistente`, separada del núcleo. Por ahora divide la base de conocimiento en fragmentos.
+- `src/asistente/`: Biblioteca `asistente`, separada del núcleo. Divide la base de conocimiento en fragmentos y busca los más pertinentes para una pregunta.
 - `include/`: Encabezados públicos y definiciones de estructuras de datos.
 - `docs/`: Especificaciones técnicas (sintaxis permitida, tablas de registros y reglas por instrucción).
 - `docs/conocimiento/`: Base de conocimiento del asistente didáctico. Su índice enumera los documentos; los de reglas, diagnósticos y ejemplos se generan desde el núcleo.
