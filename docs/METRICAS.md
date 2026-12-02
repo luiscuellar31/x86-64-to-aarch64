@@ -34,7 +34,7 @@ Si se habilita `CONSTRUIR_GUI`, se añade una prueba de la ventana. La medición
 
 ## Medición de referencia
 
-Medición del 13 de octubre de 2026, con AppleClang 21 en macOS arm64 y ejecución x86-64 mediante Rosetta disponible. Las reglas del núcleo y la matriz corresponden a `6f0464c`; la medición añade únicamente herramientas de registro y documentación.
+Medición del 1 de diciembre de 2026, con AppleClang 21 en macOS arm64 y ejecución x86-64 mediante Rosetta disponible. Las reglas del núcleo y la matriz corresponden a `a0050d6`.
 
 | Indicador | Resultado |
 | --- | ---: |
