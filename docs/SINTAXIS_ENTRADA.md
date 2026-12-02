@@ -69,6 +69,7 @@ bucle: add rax, 1
 - **Direccionamiento complejo fuera de alcance:** Formas con escalado, índice o direccionamiento relativo al puntero de instrucción (ej. `[rax + rbx*4 + 8]`, `[rip + etiqueta]`, `[base + index*scale + disp]`) se rechazan en parseo con `E030`. Las formas completas que el subconjunto no admite, como `mov mem, mem` o `mov mem, imm`, se rechazan en validación con `E014`.
 - Un desplazamiento exige un único operador `+` o `-`, unido al número o separado por espacios. Se rechazan `[rbp 8]`, `[rbp - -8]`, corchetes incompletos y desplazamientos fuera de `int64_t`.
 - El desplazamiento debe estar entre -256 y 255, o ser un múltiplo de 8 entre 0 y 32760. Fuera de ese rango se rechaza con `E025`.
+- El acceso debe caer dentro del espacio que el programa reservó con `sub rsp`. Las reglas están en [ALCANCE_ABI.md](ALCANCE_ABI.md#4-control-del-uso-de-la-pila); un acceso fuera de ellas se rechaza con `E060`.
 
 ---
 
@@ -89,12 +90,13 @@ La normalización conserva las comas vacías o sobrantes para que el parser las 
 
 ## 8. Uso limitado de rsp
 
-`rsp` representa el stack pointer `sp` del destino. La validación acepta las formas que la emisión actual puede representar:
+`rsp` representa el stack pointer `sp` del destino. La validación acepta estas formas:
 
-- `mov reg, rsp` y `mov rsp, reg`, incluidos los movimientos de prólogo y epílogo.
-- `add rsp, reg/imm`, `sub rsp, reg/imm` y `cmp rsp, reg/imm`, con registro fuente distinto de `rsp`.
+- `mov reg, rsp`, y `mov rsp, rbp` para restablecer el marco.
+- `add rsp, imm` y `sub rsp, imm`, con un múltiplo positivo de 16.
+- `cmp rsp, reg/imm`, con registro fuente distinto de `rsp`.
 - `rsp` como base de memoria local de 64 bits.
 
-Se rechazan con `E014`: `push rsp`, `pop rsp`, `mov rsp, imm`, cargar memoria directamente a `rsp`, almacenar `rsp` directamente en memoria y usarlo como fuente de aritmética, lógica o comparación. Las operaciones lógicas tampoco admiten `rsp` como destino.
+Se rechazan con `E014`: `push rsp`, `pop rsp`, `mov rsp, imm`, `mov rsp, reg` con un registro distinto de `rbp`, `add rsp, reg`, `sub rsp, reg`, cargar memoria directamente a `rsp`, almacenar `rsp` directamente en memoria y usarlo como fuente de aritmética, lógica o comparación. Las operaciones lógicas tampoco admiten `rsp` como destino.
 
-Estos controles verifican la forma de los operandos. Todavía no comprueban la alineación y balance del stack de un programa completo.
+Un ajuste de `rsp` que no sea múltiplo positivo de 16 se rechaza con `E060`. El balance de la pila y la posición de cada acceso a memoria se validan sobre el programa completo, según [ALCANCE_ABI.md](ALCANCE_ABI.md#4-control-del-uso-de-la-pila).

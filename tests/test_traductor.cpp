@@ -369,60 +369,76 @@ void probarTraduccionMemoriaLocal() {
     std::cout << "[Test] Probando traduccion de memoria local (mov con stack -> ldr/str)...\n";
 
     std::string codigo =
+        "push rbp\n"
+        "mov rbp, rsp\n"
+        "sub rsp, 32\n"
         "mov rax, [rbp - 8]\n"
         "mov [rbp - 16], rbx\n"
-        "mov rcx, [rbp + 16]\n"
+        "mov rcx, [rbp - 32]\n"
         "mov [rbp], rdx\n"
         "mov r8, [rbp]\n"
-        "mov [rbp + 8], r9\n"
+        "mov [rbp - 24], r9\n"
+        "mov rsp, rbp\n"
+        "pop rbp\n"
         "ret\n";
 
     ResultadoTraduccion resultado = Traductor::traducir(codigo);
     assert(resultado.esExitoso());
     assert(!resultado.tieneErrores());
-    assert(resultado.mapeos.size() == 7);
+    assert(resultado.mapeos.size() == 12);
 
     assert(resultado.codigoGenerado ==
+        "    str x29, [sp, #-16]!\n"
+        "    mov x29, sp\n"
+        "    sub sp, sp, #32\n"
         "    ldr x0, [x29, #-8]\n"
         "    str x19, [x29, #-16]\n"
-        "    ldr x4, [x29, #16]\n"
+        "    ldr x4, [x29, #-32]\n"
         "    str x3, [x29]\n"
         "    ldr x5, [x29]\n"
-        "    str x6, [x29, #8]\n"
+        "    str x6, [x29, #-24]\n"
+        "    mov sp, x29\n"
+        "    ldr x29, [sp], #16\n"
         "    ret\n");
 
-    assert(resultado.mapeos[0].reglaId == "MEM_LOAD_STACK");
-    assert(resultado.mapeos[1].reglaId == "MEM_STORE_STACK");
-    assert(resultado.mapeos[2].reglaId == "MEM_LOAD_STACK");
-    assert(resultado.mapeos[3].reglaId == "MEM_STORE_STACK");
-    assert(resultado.mapeos[4].reglaId == "MEM_LOAD_STACK");
-    assert(resultado.mapeos[5].reglaId == "MEM_STORE_STACK");
-    assert(resultado.mapeos[6].reglaId == "RET_SIMPLE");
+    assert(resultado.mapeos[3].reglaId == "MEM_LOAD_STACK");
+    assert(resultado.mapeos[4].reglaId == "MEM_STORE_STACK");
+    assert(resultado.mapeos[5].reglaId == "MEM_LOAD_STACK");
+    assert(resultado.mapeos[6].reglaId == "MEM_STORE_STACK");
+    assert(resultado.mapeos[7].reglaId == "MEM_LOAD_STACK");
+    assert(resultado.mapeos[8].reglaId == "MEM_STORE_STACK");
+    assert(resultado.mapeos[11].reglaId == "RET_SIMPLE");
 
     std::cout << "  -> Exito en traduccion de memoria local (ldr/str) a AArch64.\n";
 }
 
 void probarTraduccionMemoriaConBaseRsp() {
-    std::cout << "[Test] Probando memoria con base rsp y desplazamientos negativos, positivos y cero...\n";
+    std::cout << "[Test] Probando memoria con base rsp dentro del espacio reservado...\n";
 
     std::string codigo =
-        "mov rax, [rsp - 8]\n"
-        "mov [rsp - 16], rbx\n"
+        "sub rsp, 32\n"
+        "mov rax, [rsp]\n"
+        "mov [rsp + 8], rbx\n"
         "mov rcx, [rsp + 16]\n"
-        "mov [rsp], rdx\n"
-        "mov r8, [rsp]\n"
-        "mov [rsp + 8], r9\n"
+        "mov [rsp + 24], rdx\n"
+        "add rsp, 32\n"
+        "push r8\n"
+        "mov r9, [rsp]\n"
+        "pop r8\n"
         "ret\n";
 
     ResultadoTraduccion resultado = Traductor::traducir(codigo);
     assert(resultado.esExitoso());
     assert(resultado.codigoGenerado ==
-        "    ldr x0, [sp, #-8]\n"
-        "    str x19, [sp, #-16]\n"
+        "    sub sp, sp, #32\n"
+        "    ldr x0, [sp]\n"
+        "    str x19, [sp, #8]\n"
         "    ldr x4, [sp, #16]\n"
-        "    str x3, [sp]\n"
-        "    ldr x5, [sp]\n"
-        "    str x6, [sp, #8]\n"
+        "    str x3, [sp, #24]\n"
+        "    add sp, sp, #32\n"
+        "    str x5, [sp, #-16]!\n"
+        "    ldr x6, [sp]\n"
+        "    ldr x5, [sp], #16\n"
         "    ret\n");
 }
 
@@ -432,11 +448,9 @@ void probarTraduccionAritmeticaYComparacionConRsp() {
     std::string codigo =
         "mov rax, 16\n"
         "sub rsp, 32\n"
-        "add rsp, rax\n"
-        "sub rsp, rax\n"
-        "add rsp, 32\n"
         "cmp rsp, rax\n"
         "cmp rsp, 0\n"
+        "add rsp, 32\n"
         "ret\n";
 
     ResultadoTraduccion resultado = Traductor::traducir(codigo);
@@ -444,11 +458,9 @@ void probarTraduccionAritmeticaYComparacionConRsp() {
     assert(resultado.codigoGenerado ==
         "    mov x0, #16\n"
         "    sub sp, sp, #32\n"
-        "    add sp, sp, x0\n"
-        "    sub sp, sp, x0\n"
-        "    add sp, sp, #32\n"
         "    cmp sp, x0\n"
         "    cmp sp, #0\n"
+        "    add sp, sp, #32\n"
         "    ret\n");
 }
 

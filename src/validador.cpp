@@ -1,7 +1,9 @@
 #include "validador.hpp"
 #include "analisis_flags.hpp"
+#include "analisis_pila.hpp"
 #include "codificacion_aarch64.hpp"
 #include "tabla_registros.hpp"
+#include <algorithm>
 #include <unordered_set>
 
 static bool validarRegistro64(const std::string& nombreRegistro, const std::string& descripcionRegistro,
@@ -190,9 +192,11 @@ static bool validarFuenteMovimiento(const Operando& fuente, const Operando& dest
 static bool validarFormaMovimientoConRsp(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     const Operando& destino = instruccion.operando(0);
     const Operando& fuente = instruccion.operando(1);
-    if (esRegistroRsp(destino) && !fuente.esRegistro()) {
+    // rsp solo se restablece desde el marco: con cualquier otro valor no se podria seguir la pila.
+    bool fuenteEsRbp = fuente.esRegistro() && normalizarNombreRegistro(fuente.valor) == "rbp";
+    if (esRegistroRsp(destino) && !fuenteEsRbp) {
         gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, instruccion.numeroLinea,
-                            "mov a rsp solo admite un registro como fuente");
+                            "mov a rsp solo admite rbp como fuente, para restablecer el marco");
         return false;
     }
     if (destino.esMemoria() && esRegistroRsp(fuente)) {
@@ -251,6 +255,13 @@ static bool validarInmediatoBinario(const Instruccion& instruccion, GestorDiagno
     return true;
 }
 
+// add rsp, N y sub rsp, N: las dos instrucciones que mueven rsp una cantidad elegida por el programa.
+static bool esAjusteDeRsp(const Instruccion& instruccion) {
+    bool esSumaOResta = instruccion.codigoOperacion == CodigoOperacion::Add ||
+                        instruccion.codigoOperacion == CodigoOperacion::Sub;
+    return esSumaOResta && esRegistroRsp(instruccion.operando(0));
+}
+
 static bool validarFormaBinariaConRsp(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     const Operando& destino = instruccion.operando(0);
     const Operando& fuente = instruccion.operando(1);
@@ -266,6 +277,28 @@ static bool validarFormaBinariaConRsp(const Instruccion& instruccion, GestorDiag
     if (esOperacionLogica(instruccion) && esRegistroRsp(destino)) {
         gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, instruccion.numeroLinea,
                             "la instruccion '" + mnemonico + "' no admite rsp como registro destino");
+        return false;
+    }
+
+    // Para seguir la pila hay que conocer cuanto se mueve rsp: solo se admite una cantidad constante.
+    if (esAjusteDeRsp(instruccion) && !fuente.esInmediato()) {
+        gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, instruccion.numeroLinea,
+                            "la instruccion '" + mnemonico + "' solo admite un inmediato cuando el destino es rsp");
+        return false;
+    }
+    return true;
+}
+
+// AArch64 exige que sp sea multiplo de 16 cada vez que se usa para acceder a memoria.
+static bool validarAlineacionDeRsp(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
+    if (!esAjusteDeRsp(instruccion)) {
+        return true;
+    }
+
+    int64_t bytes = instruccion.operando(1).valorNumerico;
+    if (bytes <= 0 || bytes % 16 != 0) {
+        gestor.agregarError(CodigosDiagnostico::kPilaNoEquivalente, instruccion.numeroLinea,
+                            "rsp solo puede moverse en multiplos positivos de 16: AArch64 exige sp alineado a 16 bytes");
         return false;
     }
     return true;
@@ -308,7 +341,10 @@ static bool validarOperacionConDestinoRegistro(const Instruccion& instruccion, G
         if (!validarFormaBinariaConRsp(instruccion, gestor)) {
             return false;
         }
-        return validarInmediatoBinario(instruccion, gestor);
+        if (!validarInmediatoBinario(instruccion, gestor)) {
+            return false;
+        }
+        return validarAlineacionDeRsp(instruccion, gestor);
     }
     gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                         "el operando fuente de '" + mnemonico + "' debe ser un registro o un valor inmediato");
@@ -413,6 +449,19 @@ static bool validarDestinoDefinido(const Instruccion& instruccion,
     return false;
 }
 
+static bool apareceAntes(const Diagnostico& primero, const Diagnostico& segundo) {
+    return primero.numeroLinea < segundo.numeroLinea;
+}
+
+// Cada analisis informa por separado; se reunen en el orden de las lineas del programa.
+static void agregarOrdenadosPorLinea(const GestorDiagnosticos& origen, GestorDiagnosticos& destino) {
+    std::vector<Diagnostico> diagnosticos = origen.obtenerTodos();
+    std::stable_sort(diagnosticos.begin(), diagnosticos.end(), apareceAntes);
+    for (const auto& diagnostico : diagnosticos) {
+        destino.agregar(diagnostico);
+    }
+}
+
 bool Validador::validarPrograma(const std::vector<Instruccion>& instrucciones, GestorDiagnosticos& gestor) {
     // Las etiquetas se reunen antes porque un salto puede referirse a una definida mas adelante.
     std::unordered_set<std::string> etiquetasDefinidas = reunirEtiquetasDefinidas(instrucciones);
@@ -436,8 +485,12 @@ bool Validador::validarPrograma(const std::vector<Instruccion>& instrucciones, G
 
     // Los analisis por caminos necesitan instrucciones bien formadas y destinos definidos:
     // solo se aplican cuando el programa no tiene errores previos.
-    if (todoValido && !validarFlagsDeSaltos(instrucciones, gestor)) {
-        todoValido = false;
+    if (todoValido) {
+        GestorDiagnosticos diagnosticosDeCaminos;
+        bool flagsValidas = validarFlagsDeSaltos(instrucciones, diagnosticosDeCaminos);
+        bool pilaValida = validarUsoDeLaPila(instrucciones, diagnosticosDeCaminos);
+        agregarOrdenadosPorLinea(diagnosticosDeCaminos, gestor);
+        todoValido = flagsValidas && pilaValida;
     }
     return todoValido;
 }

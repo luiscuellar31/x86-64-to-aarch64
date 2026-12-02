@@ -2,7 +2,7 @@
 
 Este documento define la matriz técnica de correspondencia entre el subconjunto de x86-64 y AArch64.
 
-El estado «Soportado» registra formas reconocidas y reglas de emisión implementadas. Todavía no garantiza equivalencia funcional para todos los programas: falta el control del stack. Los inmediatos y desplazamientos que la instrucción AArch64 no puede codificar se rechazan con `E025` (sección 4). Las dependencias de flags también se controlan: un salto condicional que no consulte un `cmp` se rechaza con `E050`, según la [política de flags](POLITICA_FLAGS.md#4-control-de-dependencias-de-flags). Las llamadas internas preservan el enlace de retorno bajo las restricciones descritas en [ALCANCE_ABI.md](ALCANCE_ABI.md).
+El estado «Soportado» registra formas reconocidas y reglas de emisión implementadas. Tres controles delimitan qué programas se aceptan. El uso de la pila debe tener el mismo efecto en ambas arquitecturas, o se rechaza con `E060` ([alcance ABI](ALCANCE_ABI.md#4-control-del-uso-de-la-pila)). Los inmediatos y desplazamientos que la instrucción AArch64 no puede codificar se rechazan con `E025` (sección 4). Las dependencias de flags también se controlan: un salto condicional que no consulte un `cmp` se rechaza con `E050`, según la [política de flags](POLITICA_FLAGS.md#4-control-de-dependencias-de-flags). Las llamadas internas preservan el enlace de retorno bajo las restricciones descritas en [ALCANCE_ABI.md](ALCANCE_ABI.md).
 
 ---
 
@@ -21,7 +21,7 @@ El traductor opera **únicamente con registros y operaciones enteras de 64 bits*
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `mov` | `reg, reg` | Soportado | No | `mov xD, xS` | Copia directa de registro a registro de 64 bits. |
 | `mov` | `reg, imm` | Soportado | No | `mov xD, #imm` | Carga de constante inmediata en registro; destino distinto de `rsp`. |
-| `mov` | `reg, [rbp - imm]` | Soportado | No | `ldr xD, [x29, #-imm]` | Carga desde memoria local del stack (`ldr`) con base `x29`. |
+| `mov` | `reg, [rbp - imm]` | Soportado | No | `ldr xD, [x29, #-imm]` | Carga desde memoria local del stack (`ldr`) con base `x29`. El acceso debe caer en espacio reservado. |
 | `mov` | `[rbp - imm], reg` | Soportado | No | `str xS, [x29, #-imm]` | Almacenamiento en memoria local del stack (`str`) con base `x29`. En AArch64 `str`, el registro fuente va primero. |
 | `add` | `reg, reg` | Soportado | Sí | `add xD, xD, xS` | x86 usa destino destructivo de 2 operandos; AArch64 expresa 3 operandos (`destino, fuente1, fuente2`). |
 | `add` | `reg, imm` | Soportado | Sí | `add xD, xD, #imm` | Suma inmediata con destino explícito. |
@@ -43,7 +43,7 @@ El traductor opera **únicamente con registros y operaciones enteras de 64 bits*
 | `jg` | `etiqueta` | Soportado | No | `b.gt etiqueta` | Salto condicional si mayor con signo (`ZF = 0` y `SF == OF`). |
 | `jge` | `etiqueta` | Soportado | No | `b.ge etiqueta` | Salto condicional si mayor o igual con signo (`SF == OF`). |
 | `call` | `etiqueta` | Soportado | No | `str x30, [sp, #-16]!; bl etiqueta; ldr x30, [sp], #16` | Preserva el enlace del llamante en un bloque temporal de 16 bytes. Sólo llamadas internas con stack restablecido al retornar. |
-| `push` | `reg` | Soportado | No | `str xReg, [sp, #-16]!` | Registro distinto de `rsp`; almacenamiento con pre-indexado preservando alineación de 16 bytes. |
+| `push` | `reg` | Soportado | No | `str xReg, [sp, #-16]!` | Registro distinto de `rsp`; almacenamiento con pre-indexado preservando alineación de 16 bytes. Cada `push` debe retirarse con un `pop` o con `mov rsp, rbp`. |
 | `pop` | `reg` | Soportado | No | `ldr xReg, [sp], #16` | Registro distinto de `rsp`; carga con post-indexado restaurando el puntero de pila. |
 | `ret` | *(sin operandos)* | Soportado | No | `ret` | Retorno de subrutina (en AArch64 salta a la dirección en `x30`/`lr`). |
 

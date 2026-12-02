@@ -31,6 +31,7 @@ add_library(traductor_nucleo STATIC
     src/codificacion_aarch64.cpp
     src/flujo_control.cpp
     src/analisis_flags.cpp
+    src/analisis_pila.cpp
     src/validador.cpp
     src/traductor.cpp
     src/opciones_cli.cpp
@@ -89,6 +90,7 @@ agregar_prueba(test_resultado_traduccion TestResultadoTraduccion)
 agregar_prueba(test_validador TestValidador)
 agregar_prueba(test_traductor TestTraductor)
 agregar_prueba(test_codificacion TestCodificacion)
+agregar_prueba(test_analisis_pila TestAnalisisPila)
 agregar_prueba(test_cli TestCLI)
 target_compile_definitions(test_cli PRIVATE
     DIRECTORIO_EJEMPLOS_INVALIDOS="${CMAKE_CURRENT_SOURCE_DIR}/examples/invalidos"

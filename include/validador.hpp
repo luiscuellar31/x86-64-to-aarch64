@@ -17,6 +17,7 @@
  * - Comprobar que las etiquetas referenciadas existan y no se definan más de una vez.
  * - Rechazar etiquetas cuyo nombre el ensamblador AArch64 leería como un registro.
  * - Exigir que cada salto condicional consulte flags producidas por un cmp.
+ * - Exigir un uso de la pila con el mismo efecto en ambas arquitecturas.
  * - Reportar diagnósticos estructurados con códigos y números de línea.
  */
 namespace Validador {

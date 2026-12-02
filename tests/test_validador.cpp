@@ -187,17 +187,14 @@ void probarEtiquetasNoDefinidas() {
 void probarMemoriaLocal() {
     std::cout << "[Test] Probando validacion de memoria local controlada...\n";
 
-    // 1. Casos validos de memoria en mov
-    GestorDiagnosticos gestorValido;
-    std::vector<Instruccion> validas = {
-        AnalizadorSintactico::analizarTexto("mov rax, [rbp - 8]", 1),
-        AnalizadorSintactico::analizarTexto("mov [rbp - 16], rbx", 2),
-        AnalizadorSintactico::analizarTexto("mov rax, [rbp + 16]", 3),
-        AnalizadorSintactico::analizarTexto("mov rax, [rbp]", 4),
-        AnalizadorSintactico::analizarTexto("mov [rsp], rax", 5)
-    };
-    assert(Validador::validarPrograma(validas, gestorValido) == true);
-    assert(!gestorValido.tieneErrores());
+    // 1. Formas validas de memoria en mov. Que el acceso caiga en espacio reservado
+    //    depende del programa completo y lo comprueba el analisis de la pila.
+    for (const auto& texto : {"mov rax, [rbp - 8]", "mov [rbp - 16], rbx", "mov rax, [rbp + 16]",
+                              "mov rax, [rbp]", "mov [rsp], rax"}) {
+        GestorDiagnosticos gestorValido;
+        assert(Validador::validarInstruccion(AnalizadorSintactico::analizarTexto(texto, 1), gestorValido));
+        assert(!gestorValido.tieneErrores());
+    }
 
     // 2. Rechazo de memoria a memoria
     GestorDiagnosticos gestorMemMem;
@@ -373,7 +370,9 @@ void probarUsoDeRspComoDato() {
         "mov rsp, [rbp]", "mov [rsp], rsp", "and rsp, rax",
         "or rsp, 1", "xor rsp, rax", "and rax, rsp",
         "or rax, rsp", "xor rax, rsp", "add rax, rsp",
-        "sub rbp, rsp", "cmp rdi, rsp"
+        "sub rbp, rsp", "cmp rdi, rsp",
+        // rsp solo se mueve una cantidad constante o se restablece desde rbp.
+        "mov rsp, rax", "mov rsp, rsp", "add rsp, rax", "sub rsp, rax"
     };
     for (const auto& texto : casos) {
         Instruccion instruccion = AnalizadorSintactico::analizarTexto(texto, 3);
@@ -418,8 +417,7 @@ void probarAnchoDeMemoriaEnLaBiblioteca() {
 
 void probarFormasPermitidasConRsp() {
     const std::vector<std::string> casos = {
-        "mov rbp, rsp", "mov rsp, rbp", "mov rax, rsp", "mov rsp, rax",
-        "mov rsp, rsp", "add rsp, rax", "sub rsp, rax",
+        "mov rbp, rsp", "mov rsp, rbp", "mov rax, rsp",
         "add rsp, 16", "sub rsp, 16", "cmp rsp, rax", "cmp rsp, 16",
         "mov rax, [rsp]", "mov [rsp], rax", "mov rax, [rbp + 16]"
     };
