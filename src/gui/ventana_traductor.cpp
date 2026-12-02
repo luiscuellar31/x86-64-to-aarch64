@@ -19,12 +19,19 @@
 static const char* kTextoSinCorrespondencia =
     "Coloca el cursor en una línea x86-64 traducida para ver las líneas AArch64 que le corresponden.";
 
-// Pinta el fondo de las lineas indicadas, numeradas desde 1, y quita el resaltado anterior.
-static void resaltarLineas(QPlainTextEdit* editor, const std::vector<int>& lineas) {
-    // Translucido, para que el texto resaltado siga leyendose con tema claro u oscuro.
-    QColor colorDeFondo = editor->palette().color(QPalette::Highlight);
-    colorDeFondo.setAlpha(80);
+// Los dos colores son translucidos para que el texto resaltado siga leyendose con tema claro u oscuro.
+static QColor colorDeCorrespondencia(const QPlainTextEdit* editor) {
+    QColor color = editor->palette().color(QPalette::Highlight);
+    color.setAlpha(80);
+    return color;
+}
 
+static QColor colorDeError() {
+    return QColor(220, 50, 47, 70);
+}
+
+// Pinta el fondo de las lineas indicadas, numeradas desde 1, y quita el resaltado anterior.
+static void resaltarLineas(QPlainTextEdit* editor, const std::vector<int>& lineas, const QColor& colorDeFondo) {
     QList<QTextEdit::ExtraSelection> resaltados;
     for (int linea : lineas) {
         QTextBlock bloque = editor->document()->findBlockByNumber(linea - 1);
@@ -199,15 +206,20 @@ void VentanaTraductor::actualizarCorrespondencia() {
     const MapeoTraduccion* mapeo = resultadoVigente.buscarMapeoPorLineaX86(lineaX86);
 
     // Comentarios, lineas vacias y entradas sin traducir no tienen correspondencia.
+    // Si la traduccion se rechazo, en su lugar se marcan las lineas con error.
     if (mapeo == nullptr) {
-        resaltarLineas(entradaX86, {});
-        resaltarLineas(salidaAArch64, {});
+        std::vector<int> lineasConError;
+        for (const auto& diagnostico : resultadoVigente.diagnosticos) {
+            lineasConError.push_back(diagnostico.numeroLinea);
+        }
+        resaltarLineas(entradaX86, lineasConError, colorDeError());
+        resaltarLineas(salidaAArch64, {}, colorDeCorrespondencia(salidaAArch64));
         detalleDeLinea->setText(kTextoSinCorrespondencia);
         return;
     }
 
-    resaltarLineas(entradaX86, {lineaX86});
-    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64);
+    resaltarLineas(entradaX86, {lineaX86}, colorDeCorrespondencia(entradaX86));
+    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64, colorDeCorrespondencia(salidaAArch64));
 
     // Desplaza la salida hasta la primera linea resaltada; el foco sigue en la entrada.
     if (!mapeo->lineasDestinoAArch64.empty()) {
@@ -237,6 +249,20 @@ QString VentanaTraductor::globoDeLineaAArch64(int lineaAArch64) const {
     return componerGlobo(*mapeo);
 }
 
+QString VentanaTraductor::errorDeLineaX86(int lineaX86) const {
+    QString errores;
+    for (const auto& diagnostico : resultadoVigente.diagnosticos) {
+        if (diagnostico.numeroLinea != lineaX86) {
+            continue;
+        }
+        if (!errores.isEmpty()) {
+            errores += "\n\n";
+        }
+        errores += QString::fromStdString(diagnostico.formatearConAyuda());
+    }
+    return errores;
+}
+
 bool VentanaTraductor::eventFilter(QObject* observado, QEvent* evento) {
     bool vieneDeLaEntrada = observado == entradaX86->viewport();
     bool vieneDeLaSalida = observado == salidaAArch64->viewport();
@@ -247,7 +273,15 @@ bool VentanaTraductor::eventFilter(QObject* observado, QEvent* evento) {
     auto* peticionDeGlobo = static_cast<QHelpEvent*>(evento);
     QString globo;
     if (vieneDeLaEntrada) {
-        globo = globoDeLineaX86(lineaBajoElPuntero(entradaX86, peticionDeGlobo->pos()));
+        int lineaX86 = lineaBajoElPuntero(entradaX86, peticionDeGlobo->pos());
+        globo = globoDeLineaX86(lineaX86);
+        if (globo.isEmpty()) {
+            // Sin traduccion vigente, el globo explica el error de la linea, si lo tiene.
+            QString errores = errorDeLineaX86(lineaX86).toHtmlEscaped();
+            if (!errores.isEmpty()) {
+                globo = "<p>" + errores.replace("\n", "<br>") + "</p>";
+            }
+        }
     } else {
         globo = globoDeLineaAArch64(lineaBajoElPuntero(salidaAArch64, peticionDeGlobo->pos()));
     }
@@ -267,11 +301,12 @@ void VentanaTraductor::traducir() {
         salidaAArch64->setPlainText(QString::fromStdString(resultado.codigoGenerado));
         explicaciones->setPlainText(QString::fromStdString(resultado.explicacionesFormateadas()));
         botonGuardar->setEnabled(!resultado.codigoGenerado.empty());
-        resultadoVigente = resultado;
     }
     for (const auto& diagnostico : resultado.diagnosticos) {
-        explicaciones->appendPlainText(QString::fromStdString(diagnostico.formatear()));
+        explicaciones->appendPlainText(QString::fromStdString(diagnostico.formatearConAyuda()));
     }
+    // Se conserva tambien un resultado rechazado: sus diagnosticos marcan las lineas con error.
+    resultadoVigente = resultado;
     actualizarCorrespondencia();
 }
 

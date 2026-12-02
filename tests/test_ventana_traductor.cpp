@@ -121,6 +121,30 @@ int main(int argc, char* argv[]) {
     moverCursorALinea(entrada, 2);
     assert(salida->extraSelections().isEmpty() && !detalle->text().contains("regla"));
 
+    // Errores legibles: categoria y sugerencia en el panel, y la linea marcada en la entrada.
+    assert(explicaciones->toPlainText().contains("categoria: Registro no soportado"));
+    assert(explicaciones->toPlainText().contains("sugerencia: use un registro de 64 bits"));
+    assert(entrada->extraSelections().size() == 1);
+    assert(entrada->extraSelections()[0].cursor.blockNumber() == 1);
+    assert(ventana.errorDeLineaX86(2).contains("[E021]") && ventana.errorDeLineaX86(2).contains("sugerencia:"));
+    assert(ventana.errorDeLineaX86(1).isEmpty() && ventana.errorDeLineaX86(3).isEmpty());
+    assert(ventana.globoDeLineaX86(2).isEmpty());
+
+    // Dos errores en lineas distintas marcan dos lineas; una instruccion excluida dice su familia.
+    entrada->setPlainText("vmovaps ymm0, ymm1\nmov rax, 1\nja fin\nfin: ret\n");
+    traducir->click();
+    assert(entrada->extraSelections().size() == 2);
+    assert(entrada->extraSelections()[0].cursor.blockNumber() == 0);
+    assert(entrada->extraSelections()[1].cursor.blockNumber() == 2);
+    assert(explicaciones->toPlainText().contains("la instruccion 'vmovaps' no pertenece al subconjunto soportado"));
+    assert(explicaciones->toPlainText().contains("categoria: AVX (SIMD)"));
+    assert(ventana.errorDeLineaX86(3).contains("categoria: Salto sin signo"));
+    assert(ventana.errorDeLineaX86(2).isEmpty());
+
+    // Las comprobaciones siguientes continuan desde la entrada rechazada anterior.
+    entrada->setPlainText("; comentario\nmov eax, 1\nret\n");
+    traducir->click();
+
     QString rutaEntrada = carpeta.filePath("entrada x86.s");
     escribirArchivo(rutaEntrada, "; Comentario\nmov rax, 7\nret\n");
     assert(ventana.cargarArchivo(rutaEntrada));
@@ -133,6 +157,8 @@ int main(int argc, char* argv[]) {
     assert(entrada->toPlainText() == "; Comentario\nmov rax, 7\nret\n");
     traducir->click();
     assert(salida->toPlainText() == "    mov x0, #7\n    ret\n");
+    // Una traduccion aceptada no deja errores de la anterior.
+    assert(ventana.errorDeLineaX86(1).isEmpty() && ventana.errorDeLineaX86(2).isEmpty());
     assert(guardar->isEnabled());
     assert(ventana.guardarArchivo(rutaSalida));
     assert(leerArchivo(rutaSalida) == "    mov x0, #7\n    ret\n");

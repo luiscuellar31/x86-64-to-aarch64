@@ -16,7 +16,8 @@ class QPushButton;
  * sus explicaciones y diagnosticos. Al mover el cursor por la entrada, resalta las lineas
  * AArch64 que corresponden a la linea x86-64 actual, segun los mapeos del mismo resultado.
  * Al detener el puntero sobre una linea de cualquiera de los dos paneles, un globo explica
- * su traduccion con esos mismos mapeos.
+ * su traduccion con esos mismos mapeos. Si la traduccion se rechaza, marca las lineas con
+ * error y muestra cada diagnostico con su categoria y su sugerencia.
  */
 class VentanaTraductor : public QWidget {
 public:
@@ -29,6 +30,9 @@ public:
     // Texto del globo de una linea, numerada desde 1. Vacio si la linea no tiene traduccion vigente.
     QString globoDeLineaX86(int lineaX86) const;
     QString globoDeLineaAArch64(int lineaAArch64) const;
+
+    // Diagnosticos de una linea de la entrada, con su categoria y sugerencia. Vacio si no tiene.
+    QString errorDeLineaX86(int lineaX86) const;
 
 protected:
     // Atiende la peticion de globo de los dos paneles de codigo.
@@ -44,7 +48,7 @@ private:
     QPushButton* botonCargar;
     QPushButton* botonGuardar;
 
-    // Traduccion que se muestra en este momento; sin mapeos mientras no haya una vigente.
+    // Ultima traduccion de la entrada actual: con mapeos si se acepto, con diagnosticos si se rechazo.
     ResultadoTraduccion resultadoVigente;
 
     // Pasos de la construccion de la ventana, en el orden en que se ejecutan.

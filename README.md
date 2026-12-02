@@ -60,7 +60,7 @@ Las pruebas verifican la emisión, los diagnósticos y los mapeos didácticos. L
 - **Gestión de pila, prólogo y epílogo:** Traducción de `push reg` y `pop reg`, con registro distinto de `rsp`, mediante `str` con pre-indexado (`[sp, #-16]!`) y `ldr` con post-indexado (`[sp], #16`). Estas reglas conservan una alineación previa de 16 bytes y permiten secuencias canónicas de marco de pila (`push rbp; mov rbp, rsp` y `mov rsp, rbp; pop rbp; ret`).
 - **Memoria local controlada:** Mapeo de accesos a pila con base `rbp` a `x29` y con base `rsp` a `sp` mediante `ldr` y `str`, respetando el orden arquitectónico de operandos (registro primero en `str`) y rechazando direccionamientos complejos no permitidos. Sólo se aceptan los accesos que caen en espacio reservado con `sub rsp`, cuya posición es la misma en ambas arquitecturas.
 - **Traducción de 2 a 3 operandos:** Mapeo automático de la semántica destructiva de x86-64 (`add rax, 5`) a la forma explícita de tres operandos en AArch64 (`add x0, x0, #5`).
-- **Diagnósticos estructurados:** Detección de errores con número de línea, códigos tipificados (`E001`, `E014`, `E021`, `E022`, `E023`, `E024`, `E025`, `E030`, `E040`, `E041`, `E042`, `E050`, `E060`) y mensajes descriptivos en español. `E025` identifica un operando que la instrucción AArch64 no puede codificar, `E041` una etiqueta definida más de una vez, `E042` una etiqueta con nombre de registro AArch64 `E050` un salto condicional que no consulta las flags de un `cmp` y `E060` un uso de la pila que no sería equivalente en AArch64.
+- **Diagnósticos estructurados:** Cada error indica además su categoría y una sugerencia; una instrucción fuera del subconjunto dice a qué familia pertenece (AVX, SSE, x87, saltos sin signo, directivas…). Detección de errores con número de línea, códigos tipificados (`E001`, `E014`, `E021`, `E022`, `E023`, `E024`, `E025`, `E030`, `E040`, `E041`, `E042`, `E050`, `E060`) y mensajes descriptivos en español. `E025` identifica un operando que la instrucción AArch64 no puede codificar, `E041` una etiqueta definida más de una vez, `E042` una etiqueta con nombre de registro AArch64 `E050` un salto condicional que no consulta las flags de un `cmp` y `E060` un uso de la pila que no sería equivalente en AArch64.
 - **Mapeos didácticos:** Cada instrucción traducida vincula su línea de origen, regla aplicada, explicación técnica del mapeo arquitectónico y los registros x86-64 de sus operandos con su equivalente AArch64.
 - **Interfaz de línea de comandos (CLI) estable:** Despachador completo con opciones `--help`, `--version`, `--explain`, `--dump-ir` y salida a archivo mediante `-o <archivo>` o redirección estándar.
 
@@ -89,6 +89,7 @@ x86-64-to-aarch64/
 │   ├── tabla_registros.hpp
 │   ├── validador.hpp
 │   ├── codificacion_aarch64.hpp
+│   ├── instrucciones_excluidas.hpp
 │   ├── flujo_control.hpp
 │   ├── analisis_flags.hpp
 │   ├── analisis_pila.hpp
@@ -171,11 +172,13 @@ Después de traducir, al mover el cursor por la entrada se resaltan la línea x8
 
 Al detener el puntero sobre una línea de cualquiera de los dos paneles aparece un globo con la instrucción x86-64, su traducción, la regla aplicada con su explicación y la correspondencia de registros. Si la línea produjo varias instrucciones AArch64, el globo lo indica. Los globos se componen con los mapeos del núcleo y no dependen de ningún servicio adicional.
 
+Si la traducción se rechaza, el panel inferior muestra cada error con su línea, su categoría y una sugerencia, y las líneas con error quedan marcadas en la entrada. El globo de una línea marcada repite su diagnóstico.
+
 Cargar y Limpiar conservan el historial de deshacer del editor: se puede recuperar la entrada anterior con Deshacer. La recuperación vuelve a requerir una traducción para generar y guardar la salida correspondiente.
 
 La ventana indica que los programas fuera del subconjunto se rechazan con un diagnóstico. Produce ensamblador textual con el alcance descrito en [METRICAS.md](docs/METRICAS.md). Las explicaciones y los diagnósticos proceden del núcleo; la interfaz no contiene reglas de traducción.
 
-Con `CONSTRUIR_GUI=ON`, CTest añade `TestVentanaTraductor`, que comprueba los paneles, traducción, rechazo, invalidación de resultados, correspondencia entre líneas, globos, carga y guardado. Se ejecuta con `QT_QPA_PLATFORM=offscreen` y genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual. Los diálogos nativos de selección de archivos requieren comprobación manual.
+Con `CONSTRUIR_GUI=ON`, CTest añade `TestVentanaTraductor`, que comprueba los paneles, traducción, rechazo, invalidación de resultados, correspondencia entre líneas, globos, presentación de errores, carga y guardado. Se ejecuta con `QT_QPA_PLATFORM=offscreen` y genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual. Los diálogos nativos de selección de archivos requieren comprobación manual.
 
 ### Uso de la herramienta CLI
 
