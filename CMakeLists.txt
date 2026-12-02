@@ -1,6 +1,12 @@
 # Version minima de CMake requerida
 cmake_minimum_required(VERSION 3.22)
 
+# Una biblioteca estatica que llega a un ejecutable por dos caminos se enlaza una sola vez.
+# Sin esto, el enlazador de Apple avisa de la repeticion. La politica existe desde CMake 3.29.
+if(POLICY CMP0156)
+    cmake_policy(SET CMP0156 NEW)
+endif()
+
 # Nombre del proyecto, lenguaje y version. Es la unica definicion: --version la recibe desde aqui.
 project(x86_64_to_aarch64 LANGUAGES CXX VERSION 0.3.6)
 
@@ -52,12 +58,16 @@ target_compile_definitions(traductor_nucleo PRIVATE
 # -----------------------------------------------------------------------------
 add_library(asistente STATIC
     src/asistente/base_conocimiento.cpp
+    src/asistente/compositor_consulta.cpp
+    src/asistente/contexto_de_linea.cpp
     src/asistente/recuperador.cpp
 )
 
 target_include_directories(asistente PUBLIC
     src/asistente
 )
+# El asistente lee el resultado de una traduccion. El nucleo no depende del asistente.
+target_link_libraries(asistente PUBLIC traductor_nucleo)
 
 # -----------------------------------------------------------------------------
 # Interfaz de línea de comandos (CLI)

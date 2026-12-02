@@ -1,0 +1,34 @@
+#ifndef COMPOSITOR_CONSULTA_HPP
+#define COMPOSITOR_CONSULTA_HPP
+
+#include "recuperador.hpp"
+#include <string>
+#include <vector>
+
+// Respuestas fijas del asistente. Las instrucciones piden al modelo estas mismas frases, de modo
+// que una pregunta sin respuesta se reconoce por el texto y no por interpretacion.
+inline const std::string kRespuestaSinCobertura = "La documentación no cubre esa pregunta.";
+inline const std::string kRespuestaPideAclaracion =
+    "Necesito que precises a qué instrucción, registro o línea te refieres.";
+
+/**
+ * @brief Los dos mensajes que recibe el modelo en una consulta.
+ */
+struct ConsultaAlModelo {
+    std::string instrucciones; // Reglas fijas del asistente; no dependen de la pregunta
+    std::string mensaje;       // Fragmentos numerados, linea seleccionada si la hay, y la pregunta
+};
+
+/**
+ * @brief Reune todo lo que el modelo necesita para responder una pregunta.
+ *
+ * El modelo no recibe nada mas: ni conversaciones anteriores ni el programa completo.
+ *
+ * @param lineaSeleccionada Descripcion de la linea consultada, o texto vacio si no hay ninguna.
+ * @param fragmentos Fragmentos recuperados, del mas al menos pertinente. Se numeran desde 1
+ *                   para que la respuesta pueda citarlos.
+ */
+ConsultaAlModelo componerConsulta(const std::string& pregunta, const std::string& lineaSeleccionada,
+                                  const std::vector<FragmentoRecuperado>& fragmentos);
+
+#endif // COMPOSITOR_CONSULTA_HPP

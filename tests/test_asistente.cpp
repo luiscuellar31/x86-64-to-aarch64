@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 #include "base_conocimiento.hpp"
+#include "compositor_consulta.hpp"
+#include "contexto_de_linea.hpp"
 #include "medicion_recuperacion.hpp"
 #include "preguntas_evaluacion.hpp"
 #include "recuperador.hpp"
@@ -151,17 +153,8 @@ static void comprobarRespaldoDelTraductor(const PreguntaDeEvaluacion& pregunta) 
     exigir(!pregunta.programa.empty() && pregunta.linea >= 1, pregunta, "no indica programa y linea");
     ResultadoTraduccion resultado = Traductor::traducir(pregunta.programa);
 
-    std::string producidoPorElTraductor;
-    const MapeoTraduccion* mapeo = resultado.buscarMapeoPorLineaX86(pregunta.linea);
-    if (mapeo != nullptr) {
-        producidoPorElTraductor = mapeo->codigoOrigen + "\n" + mapeo->codigoDestino + "\n" +
-                                  mapeo->reglaId + "\n" + mapeo->explicacionCorta;
-    }
-    for (const Diagnostico& diagnostico : resultado.diagnosticos) {
-        if (diagnostico.numeroLinea == pregunta.linea) {
-            producidoPorElTraductor += "\n" + diagnostico.formatearConAyuda();
-        }
-    }
+    // Es el mismo texto que el modelo recibe como linea seleccionada.
+    std::string producidoPorElTraductor = describirLineaTraducida(resultado, pregunta.linea);
 
     exigir(!producidoPorElTraductor.empty(), pregunta, "el traductor no produce nada para esa linea");
     exigir(!pregunta.datos.empty(), pregunta, "no indica ningun dato esperado");
@@ -410,6 +403,63 @@ void probarBusquedaConLasPreguntasDeEvaluacion() {
     assert(conLosDatosEsperados >= kMinimoConLosDatosEsperados);
 }
 
+void probarDescripcionDeLaLinea() {
+    std::cout << "[Test] Probando la descripcion de una linea traducida...\n";
+
+    ResultadoTraduccion resultado = Traductor::traducir("add rax, rbx\nret\n");
+    std::string descripcion = describirLineaTraducida(resultado, 1);
+    assert(descripcion.find("Instrucción x86-64 de la línea 1:\nadd rax, rbx\n") != std::string::npos);
+    assert(descripcion.find("Traducción AArch64:\nadd x0, x0, x19\n") != std::string::npos);
+    assert(descripcion.find("Regla aplicada: ARITH_ADD_REG\n") != std::string::npos);
+    assert(descripcion.find("Explicación de la regla: ") != std::string::npos);
+    assert(descripcion.find("Registros: rax se representa con x0, rbx se representa con x19\n") != std::string::npos);
+    assert(descripcion.find("Diagnóstico") == std::string::npos);
+
+    // Una linea rechazada no tiene traduccion: solo su diagnostico, con categoria y sugerencia.
+    resultado = Traductor::traducir("add rax, 5000\nret\n");
+    descripcion = describirLineaTraducida(resultado, 1);
+    assert(descripcion.find("Diagnóstico del traductor:\n") != std::string::npos);
+    assert(descripcion.find("[E025]") != std::string::npos);
+    assert(descripcion.find("sugerencia: ") != std::string::npos);
+    assert(descripcion.find("Traducción AArch64") == std::string::npos);
+
+    // Una linea que no existe no tiene nada que describir.
+    assert(describirLineaTraducida(resultado, 99).empty());
+}
+
+void probarComposicionDeLaConsulta() {
+    std::cout << "[Test] Probando la consulta que recibe el modelo...\n";
+
+    std::vector<FragmentoRecuperado> fragmentos = {
+        {{"docs/PILA.md", "Push", "Pila > Push", "Cada push reserva 16 bytes."}, 2.0},
+        {{"docs/REGISTROS.md", "Tabla", "Registros > Tabla", "rax se representa con x0."}, 1.0},
+    };
+    ConsultaAlModelo consulta = componerConsulta("¿Cuánto reserva un push?", "", fragmentos);
+
+    // Las instrucciones son fijas y piden las dos frases con las que se reconoce una pregunta sin respuesta.
+    assert(consulta.instrucciones.find(kRespuestaSinCobertura) != std::string::npos);
+    assert(consulta.instrucciones.find(kRespuestaPideAclaracion) != std::string::npos);
+    assert(consulta.instrucciones.find("Fuentes:") != std::string::npos);
+    assert(componerConsulta("otra pregunta", "", {}).instrucciones == consulta.instrucciones);
+
+    // Los fragmentos van numerados, con su documento y su seccion, en el orden recibido.
+    std::string esperado =
+        "FRAGMENTOS DE LA DOCUMENTACIÓN\n\n"
+        "[1] docs/PILA.md, sección: Pila > Push\nCada push reserva 16 bytes.\n\n"
+        "[2] docs/REGISTROS.md, sección: Registros > Tabla\nrax se representa con x0.\n\n"
+        "LÍNEA SELECCIONADA\n\n(ninguna)\n"
+        "\nPREGUNTA\n\n¿Cuánto reserva un push?\n";
+    assert(consulta.mensaje == esperado);
+
+    // Con linea seleccionada y sin fragmentos, el mensaje lo dice de forma explicita.
+    consulta = componerConsulta("¿Por qué?", "Regla aplicada: ARITH_ADD_REG\n", {});
+    esperado =
+        "FRAGMENTOS DE LA DOCUMENTACIÓN\n\n(ninguno)\n\n"
+        "LÍNEA SELECCIONADA\n\nRegla aplicada: ARITH_ADD_REG\n"
+        "\nPREGUNTA\n\n¿Por qué?\n";
+    assert(consulta.mensaje == esperado);
+}
+
 int main() {
     std::cout << "=== Pruebas del asistente didactico: base de conocimiento, busqueda y evaluacion ===\n";
     probarDivisionEnFragmentos();
@@ -420,6 +470,8 @@ int main() {
     probarOrdenDeLaBusqueda();
     probarEmpatesDeLaBusqueda();
     probarBusquedaConLasPreguntasDeEvaluacion();
+    probarDescripcionDeLaLinea();
+    probarComposicionDeLaConsulta();
     std::cout << "Todas las pruebas del asistente pasaron con exito.\n";
     return 0;
 }
