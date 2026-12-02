@@ -52,6 +52,7 @@ target_compile_definitions(traductor_nucleo PRIVATE
 # -----------------------------------------------------------------------------
 add_library(asistente STATIC
     src/asistente/base_conocimiento.cpp
+    src/asistente/recuperador.cpp
 )
 
 target_include_directories(asistente PUBLIC
@@ -109,7 +110,7 @@ target_compile_definitions(test_cli PRIVATE
     DIRECTORIO_EJEMPLOS_INVALIDOS="${CMAKE_CURRENT_SOURCE_DIR}/examples/invalidos"
 )
 
-# Comprueba la base de conocimiento y las preguntas de evaluacion del asistente.
+# Comprueba la base de conocimiento, la busqueda y las preguntas de evaluacion del asistente.
 agregar_prueba(test_asistente TestAsistente)
 target_sources(test_asistente PRIVATE tests/asistente/preguntas_evaluacion.cpp)
 target_include_directories(test_asistente PRIVATE tests/asistente)

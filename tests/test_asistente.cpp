@@ -6,6 +6,7 @@
 #include <vector>
 #include "base_conocimiento.hpp"
 #include "preguntas_evaluacion.hpp"
+#include "recuperador.hpp"
 #include "traductor.hpp"
 
 static const std::filesystem::path kRaizDelProyecto = RAIZ_PROYECTO;
@@ -244,12 +245,119 @@ void probarPreguntasDeEvaluacion() {
     std::cout << "  -> " << preguntas.size() << " preguntas con respaldo comprobado.\n";
 }
 
+void probarExtraccionDeTerminos() {
+    std::cout << "[Test] Probando los terminos que compara la busqueda...\n";
+
+    // Mayusculas, acentos y signos no cambian los terminos; las palabras vacias desaparecen.
+    std::vector<std::string> terminos = extraerTerminos("¿Qué registros usa la Instrucción MOV?");
+    assert((terminos == std::vector<std::string>{"registros", "usa", "instruccion", "mov"}));
+    assert(extraerTerminos("que registros usa la instruccion mov") == terminos);
+    assert((extraerTerminos("TAMAÑO del ÁRBOL") == std::vector<std::string>{"tamano", "arbol"}));
+
+    // Los identificadores del proyecto se conservan enteros: reglas, codigos y registros.
+    terminos = extraerTerminos("La regla `mov_reg_imm` y el código E025 en [rbp - 8]");
+    assert((terminos == std::vector<std::string>{"regla", "mov_reg_imm", "codigo", "e025", "rbp", "8"}));
+    assert((extraerTerminos("de x0 a x30") == std::vector<std::string>{"x0", "x30"}));
+
+    // Un caracter que no es letra del español separa terminos, aunque ocupe varios bytes.
+    assert((extraerTerminos("rax→x0") == std::vector<std::string>{"rax", "x0"}));
+
+    // Las palabras con las que se formula una pregunta no describen su tema.
+    assert((extraerTerminos("¿Puedo usar cuántos registros?") == std::vector<std::string>{"usar", "registros"}));
+
+    assert(extraerTerminos("").empty());
+    assert(extraerTerminos("¿Y qué es la de él?").empty());
+}
+
+// Base minima para comprobar el orden de los resultados sin depender de la documentacion real.
+static std::vector<Fragmento> baseDePrueba() {
+    return {
+        {"REGISTROS.md", "Registros", "Registros", "El registro rax se corresponde con x0."},
+        {"PILA.md", "Pila", "Pila", "Cada push reserva un bloque de 16 bytes."},
+        {"SALTOS.md", "Saltos", "Saltos", "Un salto lleva a una etiqueta; el registro rax no cambia y la pila tampoco."},
+    };
+}
+
+void probarOrdenDeLaBusqueda() {
+    std::cout << "[Test] Probando el orden de los fragmentos recuperados...\n";
+
+    Recuperador recuperador(baseDePrueba());
+
+    // Solo se devuelven los fragmentos que comparten algun termino con la pregunta.
+    ResultadoDeBusqueda resultado = recuperador.buscar("¿Cuántos bytes reserva un push?", 5);
+    assert(resultado.fragmentos.size() == 1);
+    assert(resultado.fragmentos[0].fragmento.titulo == "Pila");
+    assert(resultado.fragmentos[0].puntuacion > 0);
+    assert(resultado.terminosDesconocidos.empty());
+
+    // Un termino del encabezado pesa mas que el mismo termino en el cuerpo.
+    resultado = recuperador.buscar("pila", 5);
+    assert(resultado.fragmentos.size() == 2);
+    assert(resultado.fragmentos[0].fragmento.titulo == "Pila");
+    assert(resultado.fragmentos[1].fragmento.titulo == "Saltos");
+    assert(resultado.fragmentos[0].puntuacion > resultado.fragmentos[1].puntuacion);
+
+    // El limite recorta la lista sin alterar el orden.
+    resultado = recuperador.buscar("pila", 1);
+    assert(resultado.fragmentos.size() == 1);
+    assert(resultado.fragmentos[0].fragmento.titulo == "Pila");
+
+    // Repetir un termino en la pregunta no cambia la puntuacion.
+    double puntuacionSimple = recuperador.buscar("pila", 1).fragmentos[0].puntuacion;
+    double puntuacionRepetida = recuperador.buscar("pila, pila y más pila", 1).fragmentos[0].puntuacion;
+    assert(puntuacionSimple == puntuacionRepetida);
+
+    // Los terminos que la base no contiene se informan, y solo una vez cada uno.
+    resultado = recuperador.buscar("¿El registro rax admite syscall? ¿Y SYSCALL con xmm0?", 5);
+    assert((resultado.terminosDesconocidos == std::vector<std::string>{"admite", "syscall", "xmm0"}));
+    assert(!resultado.fragmentos.empty());
+
+    // Sin ningun termino en comun no hay fragmentos: la base no cubre la pregunta.
+    resultado = recuperador.buscar("¿Cuál es la capital de Francia?", 5);
+    assert(resultado.fragmentos.empty());
+    assert((resultado.terminosDesconocidos == std::vector<std::string>{"capital", "francia"}));
+
+    // Una pregunta sin terminos, o una base vacia, tampoco devuelven nada.
+    resultado = recuperador.buscar("¿Y qué es?", 5);
+    assert(resultado.fragmentos.empty());
+    assert(resultado.terminosDesconocidos.empty());
+    Recuperador recuperadorSinBase({});
+    assert(recuperadorSinBase.buscar("pila", 5).fragmentos.empty());
+}
+
+void probarEmpatesDeLaBusqueda() {
+    std::cout << "[Test] Probando que los empates conserven el orden de la base...\n";
+
+    // Tres fragmentos identicos salvo por el documento: la misma puntuacion para los tres.
+    std::vector<Fragmento> base = {
+        {"C.md", "Pila", "Pila", "Cada push reserva un bloque."},
+        {"A.md", "Pila", "Pila", "Cada push reserva un bloque."},
+        {"B.md", "Pila", "Pila", "Cada push reserva un bloque."},
+    };
+    Recuperador recuperador(base);
+    ResultadoDeBusqueda resultado = recuperador.buscar("push", 5);
+    assert(resultado.fragmentos.size() == 3);
+    assert(resultado.fragmentos[0].fragmento.documento == "C.md");
+    assert(resultado.fragmentos[1].fragmento.documento == "A.md");
+    assert(resultado.fragmentos[2].fragmento.documento == "B.md");
+
+    // La misma pregunta devuelve siempre lo mismo.
+    ResultadoDeBusqueda repetido = recuperador.buscar("push", 5);
+    for (size_t indice = 0; indice < resultado.fragmentos.size(); ++indice) {
+        assert(repetido.fragmentos[indice].fragmento.documento == resultado.fragmentos[indice].fragmento.documento);
+        assert(repetido.fragmentos[indice].puntuacion == resultado.fragmentos[indice].puntuacion);
+    }
+}
+
 int main() {
-    std::cout << "=== Pruebas del asistente didactico: base de conocimiento y evaluacion ===\n";
+    std::cout << "=== Pruebas del asistente didactico: base de conocimiento, busqueda y evaluacion ===\n";
     probarDivisionEnFragmentos();
     probarEnlacesDelIndice();
     probarCargaDeLaBase();
     probarPreguntasDeEvaluacion();
+    probarExtraccionDeTerminos();
+    probarOrdenDeLaBusqueda();
+    probarEmpatesDeLaBusqueda();
     std::cout << "Todas las pruebas del asistente pasaron con exito.\n";
     return 0;
 }
