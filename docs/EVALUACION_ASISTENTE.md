@@ -1,6 +1,6 @@
 # Evaluación del Asistente Didáctico
 
-Este documento reúne las mediciones hechas sobre el asistente especificado en [ASISTENTE_DIDACTICO.md](ASISTENTE_DIDACTICO.md). Cubre la búsqueda en la base de conocimiento, que no usa ningún modelo, y la comparación de los modelos candidatos.
+Este documento reúne las mediciones hechas sobre el asistente especificado en [ASISTENTE_DIDACTICO.md](ASISTENTE_DIDACTICO.md). Cubre la búsqueda en la base de conocimiento, que no usa ningún modelo, la comparación de los modelos candidatos y la comprobación del funcionamiento sin red.
 
 No forma parte de la base de conocimiento: comenta las preguntas de evaluación una por una, y el asistente no debe poder recuperar ese material.
 
@@ -50,7 +50,7 @@ La puntuación sólo sirve para ordenar los fragmentos de una misma pregunta. No
 
 ### 1.4. Medición
 
-Medición del 2 de diciembre de 2026, sobre una base de 124 fragmentos y con las 25 preguntas de evaluación que citan la sección donde está su respuesta (categorías A y C). Se mira cada pregunta con dos criterios:
+Medición del 2 de diciembre de 2026, sobre una base de 125 fragmentos y con las 25 preguntas de evaluación que citan la sección donde está su respuesta (categorías A y C). Se mira cada pregunta con dos criterios:
 
 - **Sección citada:** el fragmento de esa sección figura entre los recuperados.
 - **Datos esperados:** los fragmentos recuperados, juntos, contienen todos los datos que una respuesta correcta debe mencionar. Es el criterio que importa para responder, porque un mismo dato suele estar en más de un documento: una regla aparece en la matriz de instrucciones y también en el documento generado de reglas.
@@ -58,10 +58,12 @@ Medición del 2 de diciembre de 2026, sobre una base de 124 fragmentos y con las
 | Fragmentos considerados | Sección citada | Datos esperados |
 | :--- | ---: | ---: |
 | El primero | 9 de 25 | — |
-| Los 3 primeros | 16 de 25 | 21 de 25 |
+| Los 3 primeros | 15 de 25 | 21 de 25 |
 | Los 5 primeros | 17 de 25 | 23 de 25 |
 
-Con estos resultados, cada pregunta irá acompañada de **cinco fragmentos**. Juntos suman 768 palabras de media y 1556 como máximo.
+Con estos resultados, cada pregunta va acompañada de **cinco fragmentos**. Juntos suman 809 palabras de media y 1556 como máximo.
+
+La documentación forma parte de lo que se mide, y ha crecido desde la primera medición. Entonces la base tenía 124 fragmentos, la sección citada figuraba entre los tres primeros en 16 preguntas y los cinco fragmentos sumaban 731 palabras de media; las demás cifras de la tabla eran las mismas.
 
 Para repetir la medición, con una fila por pregunta:
 
@@ -80,7 +82,7 @@ cmake --build build --target medir_recuperacion
 | Unificar singular y plural quitando la `s` y la `es` finales | 8 / 13 / 17 | 21 / 23 | Descartada: no acerca ningún dato y deforma palabras que no son plurales («inglés» pasa a «ingl»). |
 | Ignorar las palabras con las que se formula la pregunta | 9 / 16 / 17 | 21 / 23 | Adoptada: no cambia el orden, y las preguntas con algún término desconocido bajan de 11 a 7. |
 
-Veinticinco preguntas son pocas para afinar parámetros sin que el resultado dependa de ellas. Por eso sólo se adoptó un cambio justificable sin mirar los números, y se dejaron los parámetros habituales.
+Esta comparación es de la primera medición, con la base de 124 fragmentos. Veinticinco preguntas son pocas para afinar parámetros sin que el resultado dependa de ellas. Por eso sólo se adoptó un cambio justificable sin mirar los números, y se dejaron los parámetros habituales.
 
 ### 1.6. Lo que la búsqueda no resuelve
 
@@ -103,7 +105,7 @@ La primera tiene un atenuante en el uso real. Quien pregunta por una línea conc
 
 - Si no hay ningún fragmento, el asistente declina sin consultar al modelo. Es el único caso que se resuelve de forma determinista. Ninguna de las 25 preguntas con respuesta se queda sin fragmentos.
 - En el resto, la pregunta comparte palabras corrientes con la base («traduce», «registro») y llega al modelo con cinco fragmentos que no la responden. Que el modelo lo reconozca y decline depende de sus instrucciones, y es parte de lo que se medirá al comparar modelos.
-- Los términos desconocidos son un indicio, no un veredicto. En las 6 preguntas de la categoría F, el término que las deja sin respuesta figura entre ellos (`syscall`, `x18`, `gcc`). Pero 7 de las 25 preguntas con respuesta también tienen alguno: quien pregunta si puede llamar a `printf` usa una palabra que la base no contiene, y la respuesta está igualmente documentada.
+- Los términos desconocidos son un indicio, no un veredicto. En las 6 preguntas de la categoría F, el término que las deja sin respuesta figura entre ellos (`syscall`, `x18`, `gcc`). Pero 6 de las 25 preguntas con respuesta también tienen alguno: quien pregunta si puede llamar a `printf` usa una palabra que la base no contiene, y la respuesta está igualmente documentada.
 
 ### 1.7. Conclusión
 
@@ -149,7 +151,7 @@ cmake --build build --target evaluar_modelo
 ./build/evaluar_modelo . http://127.0.0.1:9931 no > informe.md
 ```
 
-El último argumento indica si se pide razonamiento: `no`, `si`, o `modelo` para no pedir nada y dejar el comportamiento propio del modelo. El razonamiento se acota al arrancar el servicio, con `--reasoning-budget 512`. El informe contiene el resumen, una fila por pregunta y el texto de cada respuesta.
+El último argumento indica si se pide razonamiento: `no`; `acotado`, que lo pide con una cota de 512 tokens en la propia consulta; `si`, que lo pide sin cota; o `modelo`, para no pedir nada y dejar el comportamiento propio del modelo. En la comparación de abajo la cota se fijó al arrancar el servicio, con `--reasoning-budget 512`, porque la opción `acotado` es posterior; la sección 2.7 compara las dos formas. El informe contiene el resumen, una fila por pregunta y el texto de cada respuesta.
 
 `evaluar_modelo` prepara cada consulta con la misma función que la ventana y la envía con el módulo de red de Qt, y por eso sólo se construye con `CONSTRUIR_GUI`.
 
@@ -231,17 +233,54 @@ El archivo medido es `Qwen3.5-4B-Q4_K_M.gguf`, de 2 740 937 888 bytes, con SHA-2
 
 ### 2.7. Repetición con la documentación actualizada
 
-La documentación es parte de lo que se mide. Al describir en ella el asistente ya integrado en la ventana, cambiaron el conjunto o el orden de los fragmentos que reciben seis de las 50 preguntas. Por eso la pasada sin razonamiento, que es la configuración que usa la ventana, se repitió el mismo día sobre la documentación actualizada:
+La documentación es parte de lo que se mide. Al describir en ella el asistente ya integrado en la ventana, la base pasó de 124 a 125 fragmentos y cambiaron el conjunto o el orden de los fragmentos que reciben 12 de las 50 preguntas. Por eso los dos modos que ofrece la ventana se midieron de nuevo el mismo día, sobre la documentación actualizada. En la repetición, la cota del razonamiento va en la propia consulta, como la envía la ventana (`evaluar_modelo` con `acotado`), y no en el arranque del servicio.
 
-| Medida | En la comparación | En la repetición |
-| :--- | ---: | ---: |
-| Correctas, criterio automático | 31 de 50 | 31 de 50 |
-| Segundos por respuesta (mediana / máximo) | 7,7 / 19,9 | 7,7 / 20,6 |
-| Memoria | 3,1 GB | 3,1 GB |
+| Medida | Sin razonamiento, en la comparación | Sin razonamiento, en la repetición | Razonamiento acotado, en la comparación | Razonamiento acotado, en la repetición |
+| :--- | ---: | ---: | ---: | ---: |
+| Correctas, criterio automático | 31 de 50 | 30 de 50 | 38 de 50 | 38 de 50 |
+| Correctas, tras la revisión | 41 de 50 | 39 de 50 | 45 de 50 | 43 de 50 |
+| Segundos por respuesta (mediana / máximo) | 7,7 / 19,9 | 7,9 / 18,1 | 31,0 / 46,3 | 33,6 / 56,8 |
+| Memoria | 3,1 GB | 3,1 GB | 3,1 GB | 3,0 GB |
 
-De las 50 respuestas, 45 son idénticas palabra por palabra y tres sólo cambian los números de su línea de fuentes. Las otras dos cambian en sentidos opuestos:
+**Las dos formas de acotar el razonamiento se comportan igual.** Entre la pasada acotada al arrancar el servicio y la acotada en la consulta, 41 de las 50 respuestas son idénticas palabra por palabra. De las otras nueve, siete cambian la redacción o los números de la línea de fuentes sin cambiar lo que dicen, y dos cambian el resultado; esas dos son de las que recibieron otros fragmentos.
 
-- «¿Cuánto ocupa?» pasó de declinar a pedir la aclaración que se esperaba.
-- «¿Para qué sirve el registro x18 en AArch64?» pasó de declinar, que era lo esperado, a pedir una aclaración. Es un fallo, aunque no inventa ningún dato.
+**Dos respuestas empeoraron en los dos modos**, las dos entre las preguntas cuyos fragmentos cambiaron:
 
-El total tras la revisión sigue en 41 de 50. La repetición confirma el primer límite de la sección anterior: editar la documentación puede mover una o dos respuestas sin que cambie nada más.
+- «¿Puedo usar registros xmm para operaciones de coma flotante?» pasó de responderse bien a declinarse, aunque el fragmento que contiene la respuesta sigue llegando en primer lugar.
+- «¿Puedo usar imul para multiplicar?» sigue respondiendo que no y citando `E001`, pero añade una sugerencia que la documentación da para `inc` y `dec`, no para `imul`. El criterio automático la cuenta como correcta; en la revisión se contó como incorrecta.
+
+Sin razonamiento cambiaron además otras dos, en sentidos opuestos: «¿Cuánto ocupa?» pasó de declinar a pedir la aclaración que se esperaba, y «¿Para qué sirve el registro x18 en AArch64?» pasó de declinar, que era lo esperado, a pedir una aclaración.
+
+**Qué se concluye.** Las cifras que describen el asistente tal como queda son las de la repetición: 39 de 50 sin razonamiento y 43 de 50 con razonamiento acotado. La diferencia entre los dos modos se mantiene en cuatro respuestas. La comparación con el modelo de DeepSeek no se repitió; se hizo con los dos modelos sobre la misma documentación, y sus conclusiones sobre datos inventados, tiempo y memoria no dependen de estas dos respuestas.
+
+La repetición muestra también un límite del diseño. Los fragmentos que llegan en cuarto y quinto lugar suelen tener poca relación con la pregunta, y son los que cambian cuando se edita cualquier documento de la base, porque la fórmula de la búsqueda depende de toda ella. Un modelo de este tamaño es sensible a ese material: basta sustituir uno de esos fragmentos por otro igual de ajeno para que una respuesta correcta deje de serlo. Enviar sólo los fragmentos cuya puntuación se acerque a la del primero es una mejora posible, que habría que medir con más preguntas que estas.
+
+---
+
+## 3. Funcionamiento sin red
+
+La especificación exige que ninguna consulta salga del equipo y enumera cómo se garantiza. Aquí se describe la comprobación de conjunto, hecha el 2 de diciembre de 2026 en el equipo de la sección 2.2.
+
+El servicio del modelo y la ventana se ejecutaron dentro de un entorno aislado de macOS que bloquea toda conexión que no sea con el propio equipo, incluida la resolución de nombres. El perfil de aislamiento es:
+
+```text
+(version 1)
+(allow default)
+(deny network*)
+(allow network* (remote ip "localhost:*"))
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+```
+
+Se aplica anteponiendo `sandbox-exec -f <perfil>` a cada programa. Con él se observó lo siguiente:
+
+| Comprobación | Resultado |
+| :--- | :--- |
+| Una petición a una dirección externa desde el entorno aislado | Falla, por nombre y por dirección IP. Confirma que el aislamiento bloquea el exterior. |
+| Arranque del servicio aislado | Carga el modelo y responde en `/health`. Su único puerto en escucha es `127.0.0.1:9931`. |
+| Pregunta sobre una línea, sin razonamiento | Respondida. |
+| La misma pregunta, con razonamiento acotado | Respondida. |
+| Consulta cancelada a los 4 segundos | El panel queda listo y la pregunta siguiente se responde con normalidad. |
+| Conexiones de la ventana durante una consulta | Una sola, de `127.0.0.1` a `127.0.0.1:9931`. |
+
+La ventana se manejó con un programa que pulsa sus controles, sin pantalla. No se desconectó la red del equipo: el aislamiento se aplicó a los dos procesos del asistente, que es lo que la comprobación necesita. Queda fuera de ella el resto del sistema, que no interviene en una consulta.

@@ -182,6 +182,8 @@ cmake --build build --target evaluar_modelo
 ./build/evaluar_modelo . http://127.0.0.1:9931 no
 ```
 
+El último argumento es `no` para responder sin razonar, como hace la ventana por defecto, o `acotado` para razonar con la misma cota que su casilla.
+
 El método, la comparación de modelos y el modelo elegido están en [EVALUACION_ASISTENTE.md](docs/EVALUACION_ASISTENTE.md). El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y se usa desde la [interfaz gráfica](#interfaz-gráfica-opcional).
 
 ### Interfaz gráfica opcional
@@ -219,23 +221,33 @@ llama-server -m /ruta/al/modelo.gguf --host 127.0.0.1 --offline -c 8192 -np 1 --
 
 El modelo con el que se midió el asistente es Qwen3.5-4B con cuantización `Q4_K_M`; los motivos y las mediciones están en [EVALUACION_ASISTENTE.md](docs/EVALUACION_ASISTENTE.md).
 
-Si el cursor está en una línea traducida o con error, la pregunta se refiere a ella: el modelo recibe la instrucción, su traducción, la regla aplicada, los registros y los diagnósticos, además de los cinco fragmentos de la documentación más pertinentes. Con el cursor en otra línea, la pregunta se responde sólo con la documentación. Bajo la respuesta se listan, numerados, los fragmentos que recibió el modelo, con su documento y su sección; son los números que el modelo cita en su línea de fuentes.
+Si el cursor está en una línea traducida o con error, la pregunta se refiere a ella: el modelo recibe la instrucción, su traducción, la regla aplicada, los registros y los diagnósticos, además de los cinco fragmentos de la documentación más pertinentes. Con el cursor en otra línea, la pregunta se responde sólo con la documentación.
 
-El panel sólo se dirige a `127.0.0.1` y ninguna consulta sale del equipo. Si el servicio no está en marcha, el modelo todavía se está cargando o la respuesta tarda más de 60 segundos, el panel lo indica y el resto de la ventana no cambia. Si ninguna palabra de la pregunta aparece en la documentación, responde que no la cubre sin consultar al modelo. La respuesta la redacta un modelo pequeño y puede contener errores: conviene compararla con los fragmentos citados.
+La respuesta aparece según la escribe el modelo, como texto plano, y **Cancelar** interrumpe la consulta mientras dura. Al terminar se listan debajo, numerados, los fragmentos que recibió el modelo, con su documento y su sección; son los números que el modelo cita en su línea de fuentes.
 
-La ventana admite dos opciones al iniciarla:
+Por defecto el modelo responde sin razonar, en unos 8 segundos. La casilla **Razonar antes de responder** le pide razonar primero, con una cota de 512 tokens: acierta algo más y tarda algo más de medio minuto. El razonamiento no se muestra.
+
+El panel sólo se dirige a `127.0.0.1` y ninguna consulta sale del equipo. Si el servicio no está en marcha, el modelo todavía se está cargando o el servicio pasa 60 segundos sin enviar nada, el panel lo indica y el resto de la ventana no cambia. Si ninguna palabra de la pregunta aparece en la documentación, responde que no la cubre sin consultar al modelo. La respuesta la redacta un modelo pequeño y puede contener errores: conviene compararla con los fragmentos citados.
+
+#### Opciones de la ventana
 
 | Opción | Uso | Valor por defecto |
 | :--- | :--- | :--- |
-| `--puerto <número>` | Puerto de `127.0.0.1` donde escucha el servicio del modelo. | 9931, el de `llama-server` |
-| `--documentacion <carpeta>` | Carpeta del proyecto cuya documentación consulta el asistente. | La carpeta de fuentes con la que se construyó |
+| `-h`, `--help` | Muestra la ayuda y termina. | |
+| `--port <número>` | Puerto de `127.0.0.1` donde escucha el servicio del modelo. | 9931, el de `llama-server` |
+| `--docs <carpeta>` | Carpeta del proyecto cuya documentación consulta el asistente. | Ver abajo |
+
+Como en la herramienta de línea de comandos, los nombres de las opciones están en inglés y la ayuda y los mensajes, en español.
+
+Sin `--docs`, el asistente usa la carpeta del ejecutable si contiene `docs/conocimiento/INDICE.md`, y si no la carpeta de fuentes con la que se construyó la ventana. Si el ejecutable se lleva a otra carpeta o a otro equipo, la documentación puede ir junto a él: la carpeta `docs/` y `ARCHITECTURE.md`, que son los documentos que enumera el índice.
 
 #### Pruebas de la interfaz
 
-Con `CONSTRUIR_GUI=ON`, CTest añade dos pruebas, que se ejecutan con `QT_QPA_PLATFORM=offscreen`:
+Con `CONSTRUIR_GUI=ON`, CTest añade tres pruebas, que se ejecutan con `QT_QPA_PLATFORM=offscreen`:
 
 - `TestVentanaTraductor` comprueba los paneles, traducción, rechazo, invalidación de resultados, correspondencia entre líneas, globos, presentación de errores, carga y guardado, y que la ventana sigue funcionando sin servicio del modelo. Genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual.
-- `TestPanelAsistente` comprueba el panel del asistente contra un servicio falso en `127.0.0.1`, sin ningún modelo: la consulta enviada, la respuesta con sus fragmentos, la línea seleccionada y cada fallo del servicio.
+- `TestPanelAsistente` comprueba el panel del asistente contra un servicio falso en `127.0.0.1`, sin ningún modelo: la consulta enviada, la respuesta que llega por partes, la cancelación, el razonamiento opcional, la línea seleccionada y cada fallo del servicio.
+- `TestOpcionesVentana` comprueba las opciones de inicio, la ayuda y dónde se busca la documentación.
 
 Los diálogos nativos de selección de archivos requieren comprobación manual.
 

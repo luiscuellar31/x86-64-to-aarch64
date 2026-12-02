@@ -20,7 +20,7 @@ Es un apoyo a la lectura. **No traduce, no corrige programas y no interviene en 
 | Id | Requisito | Cómo se comprueba |
 | :--- | :--- | :--- |
 | R1 | **Local.** El modelo se ejecuta en el equipo del usuario. | El modelo es un archivo en disco servido por un proceso local. No se configura ninguna dirección remota. |
-| R2 | **Sin Internet.** Ninguna consulta sale del equipo. | El servicio del modelo escucha sólo en `127.0.0.1`. El asistente responde con la red desactivada. |
+| R2 | **Sin Internet.** Ninguna consulta sale del equipo. | El servicio del modelo escucha sólo en `127.0.0.1` y la ventana sólo se dirige a esa dirección. El asistente responde con todo acceso al exterior bloqueado. La política y su comprobación están en la sección 5.7. |
 | R3 | **Separado de la traducción.** El núcleo y la CLI no dependen del asistente. | El núcleo, la CLI y sus pruebas se construyen y pasan sin el asistente ni su modelo. La salida de una traducción es idéntica con el asistente encendido o apagado. |
 | R4 | **Apagable.** La interfaz gráfica funciona sin el servicio del modelo. | Con el servicio detenido, la ventana traduce, resalta, muestra globos y errores, e indica que el asistente no está disponible. |
 | R5 | **Restringido al dominio.** Responde con lo que dice la documentación del proyecto. | Un conjunto de preguntas de evaluación incluye preguntas fuera de dominio y preguntas cuya respuesta no está en la documentación. En ambas la respuesta correcta es declinar o declarar que no hay evidencia. |
@@ -39,7 +39,7 @@ El equipo de referencia tiene 16 GB de memoria compartida entre el sistema, la v
 | :--- | :--- | :--- |
 | Memoria del servicio del modelo | Hasta 6 GB | Deja margen para el resto del equipo. Admite modelos de unos 4000 millones de parámetros cuantizados a 4 bits, y con menos holgura alguno mayor. |
 | Tamaño del modelo en disco | Hasta 5 GB | |
-| Latencia de una respuesta | Hasta 60 segundos | La ventana cancela la consulta que supera ese tiempo. La respuesta más lenta de las medidas sin razonamiento tardó 20 segundos. |
+| Latencia de una respuesta | Se mide | La respuesta empieza a mostrarse cuando el modelo termina de leer la consulta. La ventana cancela la consulta si el servicio pasa 60 segundos sin enviar nada. |
 
 El modelo elegido ocupa 2,74 GB en disco y 3,1 GB de memoria, y responde en unos 8 segundos sin razonamiento y en unos 31 con el razonamiento acotado. Las mediciones están en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
 
@@ -88,7 +88,7 @@ Respuesta y referencias, mostradas en la ventana
 
 ### 5.3. Contrato con el servicio del modelo
 
-Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejecutable instalado.
+Comprobado con la documentación de `llama-server` 0.9.0, con la ayuda del ejecutable instalado y con consultas al servicio en marcha. La cota de razonamiento por consulta no figura en esa documentación: se comprobó con el servicio.
 
 | Aspecto | Valor |
 | :--- | :--- |
@@ -97,11 +97,13 @@ Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejec
 | Puerto | 9931 por defecto; se cambia con `--port` |
 | Disponibilidad | `GET /health` responde 200 con `{"status": "ok"}`, y 503 mientras el modelo se carga |
 | Consulta | `POST /v1/chat/completions`, con la lista de mensajes en el formato de conversación habitual |
-| Razonamiento | El modelo elegido razona si no se le indica lo contrario. Se desactiva en cada consulta con `"chat_template_kwargs": {"enable_thinking": false}`, o se acota al arrancar con `--reasoning-budget`. La ventana lo desactiva en todas sus consultas |
+| Razonamiento | El modelo elegido razona si no se le indica lo contrario. Se desactiva en cada consulta con `"chat_template_kwargs": {"enable_thinking": false}`. Para que razone con una cota, la consulta lleva `"enable_thinking": true` y `"thinking_budget_tokens": 512`; al arrancar el servicio, la cota equivalente es `--reasoning-budget 512` |
+| Respuesta por partes | Con `"stream": true`, el servicio envía un evento por cada parte que genera: una línea `data: {...}` con el texto nuevo en `delta.content`, o en `delta.reasoning_content` mientras razona |
+| Cancelación | Si el cliente cierra la conexión, el servicio deja de generar y queda libre para la consulta siguiente |
 
 `--offline` impide que el propio servicio acceda a la red. `-c 8192` fija el contexto: la consulta más larga medida ocupa unos 3600 tokens. `-np 1 --cache-ram 0` atiende una consulta a la vez y desactiva la caché de consultas, que por defecto puede crecer hasta 8 GB y no sirve aquí porque cada pregunta es independiente. El puerto y los nombres de las opciones corresponden a esa versión; conviene comprobarlos al actualizar llama.cpp.
 
-La ventana se dirige siempre a `127.0.0.1`: sólo el puerto es configurable, con la opción `--puerto` al iniciarla. No usa el proxy del sistema ni sigue redirecciones, de modo que la consulta no puede acabar en otra dirección. Envía temperatura 0 y una semilla fija, para que la misma pregunta sobre el mismo material reciba la misma respuesta.
+La ventana se dirige siempre a `127.0.0.1`: sólo el puerto es configurable, con la opción `--port` al iniciarla. Envía temperatura 0 y una semilla fija, para que la misma pregunta sobre el mismo material reciba la misma respuesta.
 
 ### 5.4. Decisiones y motivos
 
@@ -110,7 +112,8 @@ La ventana se dirige siempre a `127.0.0.1`: sólo el puerto es configurable, con
 3. **El usuario inicia el servicio.** En la primera versión la ventana sólo comprueba si responde. Arrancarlo y detenerlo desde la ventana queda como mejora posterior.
 4. **Búsqueda léxica antes que vectores.** La documentación es pequeña y usa un vocabulario técnico estable: nombres de instrucciones, registros, reglas y códigos de diagnóstico. Si la medición muestra que no basta, se evalúan los vectores. El método y la medición están en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
 5. **Cada pregunta es independiente.** No hay historial de conversación. La pregunta lleva consigo todo su contexto.
-6. **La ventana consulta sin razonamiento.** Así el modelo responde en unos 8 segundos; con el razonamiento acotado acierta algo más, pero tarda unos 31. Acotarlo exige además arrancar el servicio con `--reasoning-budget`, y sin esa cota el modelo agota el límite de salida razonando. La respuesta se muestra completa cuando termina, no palabra por palabra.
+6. **Por defecto, sin razonamiento.** Así el modelo responde en unos 8 segundos. Una casilla de la ventana le pide razonar antes, con una cota de 512 tokens: acierta algo más, pero tarda unos 31 segundos. La cota va en la propia consulta, de modo que no depende de cómo se arrancó el servicio; sin ella, el modelo agota el límite de salida razonando y no llega a responder. El razonamiento no se muestra.
+7. **La respuesta se muestra según se genera, como texto plano.** El texto aparece a medida que el modelo lo escribe, y la consulta puede cancelarse mientras dura. La ventana no interpreta el formato Markdown que el modelo pueda usar: lo muestra tal cual, sin añadir un intérprete que podría alterar el código o los identificadores de la respuesta.
 
 ### 5.5. Qué contiene una consulta
 
@@ -129,10 +132,27 @@ La ventana se dirige siempre a `127.0.0.1`: sólo el puerto es configurable, con
 | El servicio no responde | La ventana indica que el asistente no está disponible. El resto de la ventana no cambia. |
 | El modelo todavía se está cargando | La ventana lo indica y no envía la consulta. |
 | La búsqueda no devuelve ningún fragmento, porque ninguna palabra de la pregunta aparece en la base | El asistente responde que la documentación no cubre la pregunta, sin consultar al modelo. |
-| La respuesta tarda más de 60 segundos | La consulta se cancela y se informa. |
+| El servicio pasa 60 segundos sin enviar nada | La consulta se cancela y se informa. |
+| El usuario cancela la consulta | La conexión se cierra, el servicio deja de generar y el panel queda listo para otra pregunta. |
+| El modelo agota el límite de salida razonando | Se informa y se sugiere preguntar sin razonamiento. |
 | El servicio falla, redirige o contesta algo que no es una respuesta del modelo | Se informa del fallo y no se muestra ninguna respuesta. |
 
-En todos los casos se retira la respuesta anterior, que ya no corresponde a la pregunta escrita.
+En todos los casos se retira la respuesta anterior, que ya no corresponde a la pregunta escrita. También se retira el texto a medias de una respuesta interrumpida, que podría leerse como una respuesta completa.
+
+### 5.7. Política sin red
+
+El asistente funciona sin Internet, y ninguna pregunta, fragmento o programa sale del equipo. Internet sólo hace falta antes de usarlo, para obtener las herramientas y el archivo del modelo.
+
+| Garantía | Cómo se cumple | Cómo se comprueba |
+| :--- | :--- | :--- |
+| El servicio del modelo sólo acepta conexiones del propio equipo | Se arranca con `--host 127.0.0.1`, que es además el valor por defecto | Su único puerto en escucha está en `127.0.0.1` |
+| El servicio no descarga nada | Se arranca con `--offline` y con el modelo en un archivo local | Carga el modelo y responde con el acceso al exterior bloqueado |
+| La ventana sólo consulta al propio equipo | La dirección `127.0.0.1` está fija en el código y sólo el puerto es configurable. No usa el proxy del sistema ni sigue redirecciones | Una prueba automática comprueba que una redirección del servicio no lleva la consulta a otra dirección |
+| El núcleo y la herramienta de línea de comandos no usan la red | No enlazan ninguna biblioteca de red | Se construyen sin Qt |
+
+El servicio y la ventana se ejecutaron además con todo acceso al exterior bloqueado por el sistema, y el asistente respondió con normalidad. El procedimiento está en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
+
+**Si alguna vez se añadiera una consulta externa**, tendría que ser explícita, opcional, visible para el usuario, separada del funcionamiento normal e innecesaria para usar el traductor y el asistente. No forma parte del alcance.
 
 ---
 

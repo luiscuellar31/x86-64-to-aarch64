@@ -34,7 +34,7 @@ El asistente didáctico local responde preguntas con un modelo de lenguaje ejecu
 A medida que el proyecto avance, los archivos se organizan de la siguiente manera:
 
 - `src/`: Código fuente del núcleo del traductor y punto de entrada.
-- `src/gui/`: Ventana de doble panel, panel del asistente y punto de entrada gráfico opcional.
+- `src/gui/`: Ventana de doble panel, panel del asistente, opciones de inicio y punto de entrada gráfico opcional.
 - `src/asistente/`: Biblioteca `asistente`. Divide la base de conocimiento en fragmentos, busca los más pertinentes para una pregunta, describe la línea consultada con el resultado de su traducción y compone la consulta que recibe el modelo. No usa la red. Depende del núcleo; el núcleo no depende de ella.
 - `include/`: Encabezados públicos y definiciones de estructuras de datos.
 - `docs/`: Especificaciones técnicas (sintaxis permitida, tablas de registros y reglas por instrucción).
