@@ -4,6 +4,7 @@
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QHBoxLayout>
+#include <QHelpEvent>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -11,6 +12,7 @@
 #include <QSplitter>
 #include <QTextBlock>
 #include <QTextEdit>
+#include <QToolTip>
 #include <QVBoxLayout>
 #include <vector>
 
@@ -36,6 +38,46 @@ static void resaltarLineas(QPlainTextEdit* editor, const std::vector<int>& linea
         resaltados.append(resaltado);
     }
     editor->setExtraSelections(resaltados);
+}
+
+// Linea de texto, numerada desde 1, que queda bajo el puntero. Devuelve 0 si no hay ninguna.
+static int lineaBajoElPuntero(const QPlainTextEdit* editor, const QPoint& posicion) {
+    QTextCursor cursor = editor->cursorForPosition(posicion);
+    // cursorForPosition elige la linea mas cercana aunque el puntero este en la zona vacia inferior.
+    QRect rectanguloDeLinea = editor->cursorRect(cursor);
+    if (posicion.y() < rectanguloDeLinea.top() || posicion.y() > rectanguloDeLinea.bottom()) {
+        return 0;
+    }
+    return cursor.blockNumber() + 1;
+}
+
+// Compone el globo de una linea traducida: que decia, en que se convirtio, por que y con que registros.
+static QString componerGlobo(const MapeoTraduccion& mapeo) {
+    QString codigoOrigen = QString::fromStdString(mapeo.codigoOrigen).toHtmlEscaped();
+    QString codigoDestino = QString::fromStdString(mapeo.codigoDestino).toHtmlEscaped();
+    codigoDestino.replace("\n", "<br>");
+    QString regla = QString::fromStdString(mapeo.reglaId).toHtmlEscaped();
+    QString explicacion = QString::fromStdString(mapeo.explicacionCorta).toHtmlEscaped();
+
+    QString globo = QString("<p><b>x86-64, línea %1</b><br><code>%2</code></p>")
+        .arg(mapeo.lineaOrigenX86).arg(codigoOrigen);
+    globo += QString("<p><b>AArch64</b><br><code>%1</code></p>").arg(codigoDestino);
+    globo += QString("<p><b>Regla %1</b><br>%2</p>").arg(regla, explicacion);
+
+    if (!mapeo.registrosUsados.empty()) {
+        QStringList correspondencias;
+        for (const auto& registro : mapeo.registrosUsados) {
+            correspondencias.append(QString("%1 → %2").arg(
+                QString::fromStdString(registro.registroX86), QString::fromStdString(registro.registroAArch64)));
+        }
+        globo += QString("<p><b>Registros</b><br>%1</p>").arg(correspondencias.join(", "));
+    }
+
+    if (mapeo.lineasDestinoAArch64.size() > 1) {
+        globo += QString("<p>Esta línea x86-64 se tradujo a %1 instrucciones AArch64.</p>")
+            .arg(mapeo.lineasDestinoAArch64.size());
+    }
+    return globo;
 }
 
 static QWidget* crearPanel(const QString& titulo, QPlainTextEdit* editor) {
@@ -137,6 +179,10 @@ void VentanaTraductor::conectarAcciones() {
     connect(botonGuardar, &QPushButton::clicked, this, &VentanaTraductor::elegirSalida);
     connect(entradaX86, &QPlainTextEdit::textChanged, this, &VentanaTraductor::invalidarResultado);
     connect(entradaX86, &QPlainTextEdit::cursorPositionChanged, this, &VentanaTraductor::actualizarCorrespondencia);
+
+    // La peticion de globo llega al area de texto de cada editor, no al editor mismo.
+    entradaX86->viewport()->installEventFilter(this);
+    salidaAArch64->viewport()->installEventFilter(this);
 }
 
 void VentanaTraductor::invalidarResultado() {
@@ -173,6 +219,45 @@ void VentanaTraductor::actualizarCorrespondencia() {
     detalleDeLinea->setText(QString("Línea %1 → regla %2: %3")
         .arg(lineaX86)
         .arg(QString::fromStdString(mapeo->reglaId), QString::fromStdString(mapeo->explicacionCorta)));
+}
+
+QString VentanaTraductor::globoDeLineaX86(int lineaX86) const {
+    const MapeoTraduccion* mapeo = resultadoVigente.buscarMapeoPorLineaX86(lineaX86);
+    if (mapeo == nullptr) {
+        return QString();
+    }
+    return componerGlobo(*mapeo);
+}
+
+QString VentanaTraductor::globoDeLineaAArch64(int lineaAArch64) const {
+    const MapeoTraduccion* mapeo = resultadoVigente.buscarMapeoPorLineaAArch64(lineaAArch64);
+    if (mapeo == nullptr) {
+        return QString();
+    }
+    return componerGlobo(*mapeo);
+}
+
+bool VentanaTraductor::eventFilter(QObject* observado, QEvent* evento) {
+    bool vieneDeLaEntrada = observado == entradaX86->viewport();
+    bool vieneDeLaSalida = observado == salidaAArch64->viewport();
+    if (evento->type() != QEvent::ToolTip || (!vieneDeLaEntrada && !vieneDeLaSalida)) {
+        return QWidget::eventFilter(observado, evento);
+    }
+
+    auto* peticionDeGlobo = static_cast<QHelpEvent*>(evento);
+    QString globo;
+    if (vieneDeLaEntrada) {
+        globo = globoDeLineaX86(lineaBajoElPuntero(entradaX86, peticionDeGlobo->pos()));
+    } else {
+        globo = globoDeLineaAArch64(lineaBajoElPuntero(salidaAArch64, peticionDeGlobo->pos()));
+    }
+
+    if (globo.isEmpty()) {
+        QToolTip::hideText();
+    } else {
+        QToolTip::showText(peticionDeGlobo->globalPos(), globo, static_cast<QWidget*>(observado));
+    }
+    return true;
 }
 
 void VentanaTraductor::traducir() {

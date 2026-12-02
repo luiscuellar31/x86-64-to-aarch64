@@ -15,6 +15,8 @@ class QPushButton;
  * No contiene reglas de traduccion: muestra el resultado de Traductor::traducir junto con
  * sus explicaciones y diagnosticos. Al mover el cursor por la entrada, resalta las lineas
  * AArch64 que corresponden a la linea x86-64 actual, segun los mapeos del mismo resultado.
+ * Al detener el puntero sobre una linea de cualquiera de los dos paneles, un globo explica
+ * su traduccion con esos mismos mapeos.
  */
 class VentanaTraductor : public QWidget {
 public:
@@ -23,6 +25,14 @@ public:
     // Devuelven false, tras mostrar el motivo en el panel inferior, si el archivo no pudo usarse.
     bool cargarArchivo(const QString& ruta);
     bool guardarArchivo(const QString& ruta);
+
+    // Texto del globo de una linea, numerada desde 1. Vacio si la linea no tiene traduccion vigente.
+    QString globoDeLineaX86(int lineaX86) const;
+    QString globoDeLineaAArch64(int lineaAArch64) const;
+
+protected:
+    // Atiende la peticion de globo de los dos paneles de codigo.
+    bool eventFilter(QObject* observado, QEvent* evento) override;
 
 private:
     QPlainTextEdit* entradaX86;

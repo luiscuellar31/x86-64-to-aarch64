@@ -1,11 +1,13 @@
 #include "ventana_traductor.hpp"
 #include <QApplication>
 #include <QFile>
+#include <QHelpEvent>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTextBlock>
+#include <QToolTip>
 #include <cassert>
 #include <iostream>
 
@@ -25,6 +27,13 @@ static void escribirArchivo(const QString& ruta, const QByteArray& contenido) {
 
 static void moverCursorALinea(QPlainTextEdit* editor, int linea) {
     editor->setTextCursor(QTextCursor(editor->document()->findBlockByNumber(linea - 1)));
+}
+
+// Pide el globo como lo haria el puntero detenido sobre la linea indicada del editor.
+static void pedirGlobo(QPlainTextEdit* editor, int linea) {
+    QPoint sobreLaLinea = editor->cursorRect(QTextCursor(editor->document()->findBlockByNumber(linea - 1))).center();
+    QHelpEvent peticion(QEvent::ToolTip, sobreLaLinea, editor->viewport()->mapToGlobal(sobreLaLinea));
+    QApplication::sendEvent(editor->viewport(), &peticion);
 }
 
 int main(int argc, char* argv[]) {
@@ -66,6 +75,16 @@ int main(int argc, char* argv[]) {
     // Mover el cursor no es una edicion: la traduccion sigue vigente.
     assert(salida->toPlainText() == codigoEsperado && guardar->isEnabled());
 
+    // Globos: la misma explicacion desde la linea x86-64 y desde su linea AArch64.
+    QString globoDeSuma = ventana.globoDeLineaX86(2);
+    assert(globoDeSuma.contains("add rax, 8") && globoDeSuma.contains("add x0, x0, #8"));
+    assert(globoDeSuma.contains("ARITH_ADD_IMM") && globoDeSuma.contains("rax → x0"));
+    assert(!globoDeSuma.contains("instrucciones AArch64"));
+    assert(ventana.globoDeLineaAArch64(2) == globoDeSuma);
+    // ret no usa registros como operandos: el globo no los menciona.
+    assert(ventana.globoDeLineaX86(3).contains("RET_SIMPLE") && !ventana.globoDeLineaX86(3).contains("Registros"));
+    assert(ventana.globoDeLineaX86(99).isEmpty() && ventana.globoDeLineaAArch64(0).isEmpty());
+
     QTemporaryDir carpeta;
     assert(carpeta.isValid());
     QString rutaSalida = carpeta.filePath("salida árm.s");
@@ -86,6 +105,7 @@ int main(int argc, char* argv[]) {
     entrada->appendPlainText("; cambio de entrada");
     assert(salida->extraSelections().isEmpty() && entrada->extraSelections().isEmpty());
     assert(!detalle->text().contains("regla"));
+    assert(ventana.globoDeLineaX86(2).isEmpty() && ventana.globoDeLineaAArch64(2).isEmpty());
     assert(salida->toPlainText().isEmpty());
     assert(explicaciones->toPlainText().isEmpty());
     assert(!guardar->isEnabled());
@@ -141,12 +161,31 @@ int main(int argc, char* argv[]) {
     assert(salida->extraSelections().size() == 1);
     assert(salida->extraSelections()[0].cursor.blockNumber() == 5);
 
+    // El globo de cualquiera de las tres lineas de un call explica por que son tres.
+    assert(ventana.globoDeLineaX86(1).isEmpty());
+    for (int lineaAArch64 : {2, 3, 4}) {
+        QString globoDeLlamada = ventana.globoDeLineaAArch64(lineaAArch64);
+        assert(globoDeLlamada.contains("call f") && globoDeLlamada.contains("CALL_DIRECT"));
+        assert(globoDeLlamada.contains("se tradujo a 3 instrucciones AArch64"));
+        assert(globoDeLlamada.contains("str x30, [sp, #-16]!<br>bl f<br>ldr x30, [sp], #16"));
+    }
+
     if (argc == 2) {
         entrada->setPlainText("mov rax, 42\ncall doble\nret\ndoble: add rax, rax\nret\n");
         traducir->click();
         moverCursorALinea(entrada, 2);
         ventana.show();
         aplicacion.processEvents();
+
+        // Con la ventana visible, la peticion de globo recorre el mismo camino que el puntero.
+        pedirGlobo(entrada, 2);
+        assert(QToolTip::text().contains("CALL_DIRECT") && QToolTip::text().contains("call doble"));
+        pedirGlobo(salida, 5);
+        assert(QToolTip::text().contains("RET_SIMPLE"));
+        pedirGlobo(salida, 6);
+        assert(QToolTip::text().contains("doble: add rax, rax") && QToolTip::text().contains("rax → x0"));
+        QToolTip::hideText();
+
         assert(ventana.grab().save(QString::fromLocal8Bit(argv[1])));
     }
     std::cout << "Doble panel, traducción, diagnósticos y archivos comprobados.\n";
