@@ -52,7 +52,8 @@ bucle: add rax, 1
 - Tamaño admitido inicialmente: valores enteros con signo que caben en 64 bits (`int64_t`).
 - El signo debe estar unido al literal. Los decimales con ceros iniciales siguen siendo decimales (`010` representa 10 en el AST); no se interpreta notación octal.
 - La salida AArch64 se escribe a partir del valor, no del texto original: `010` se emite como `#10` y `+5` como `#5`. Un literal hexadecimal se emite en hexadecimal (`0X1F` como `#0x1f`).
-- Los literales incompletos o fuera de rango se rechazan; nunca se sustituyen por cero. La codificación de estos valores en instrucciones AArch64 todavía requiere consolidación.
+- Los literales incompletos o fuera de rango se rechazan; nunca se sustituyen por cero.
+- Además de caber en `int64_t`, el valor debe poder codificarse en la instrucción AArch64 que se emite. Los límites por instrucción están en [INSTRUCCIONES_SOPORTADAS.md](INSTRUCCIONES_SOPORTADAS.md#4-límites-de-codificación-de-operandos); un valor fuera de ellos se rechaza con `E025`.
 
 ---
 
@@ -67,6 +68,7 @@ bucle: add rax, 1
   - Almacenamiento (*store*): `mov [rbp - imm], reg` → `str reg, [x29, #-imm]`
 - **Direccionamiento complejo fuera de alcance:** Formas con escalado, índice o direccionamiento relativo al puntero de instrucción (ej. `[rax + rbx*4 + 8]`, `[rip + etiqueta]`, `[base + index*scale + disp]`) se rechazan en parseo con `E030`. Las formas completas que el subconjunto no admite, como `mov mem, mem` o `mov mem, imm`, se rechazan en validación con `E014`.
 - Un desplazamiento exige un único operador `+` o `-`, unido al número o separado por espacios. Se rechazan `[rbp 8]`, `[rbp - -8]`, corchetes incompletos y desplazamientos fuera de `int64_t`.
+- El desplazamiento debe estar entre -256 y 255, o ser un múltiplo de 8 entre 0 y 32760. Fuera de ese rango se rechaza con `E025`.
 
 ---
 
@@ -95,4 +97,4 @@ La normalización conserva las comas vacías o sobrantes para que el parser las 
 
 Se rechazan con `E014`: `push rsp`, `pop rsp`, `mov rsp, imm`, cargar memoria directamente a `rsp`, almacenar `rsp` directamente en memoria y usarlo como fuente de aritmética, lógica o comparación. Las operaciones lógicas tampoco admiten `rsp` como destino.
 
-Estos controles verifican la forma de los operandos. Todavía no comprueban la codificación de todos los inmediatos y desplazamientos, ni la alineación y balance del stack de un programa completo.
+Estos controles verifican la forma de los operandos. Todavía no comprueban la alineación y balance del stack de un programa completo.

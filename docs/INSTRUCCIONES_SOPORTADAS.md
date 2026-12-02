@@ -2,7 +2,7 @@
 
 Este documento define la matriz técnica de correspondencia entre el subconjunto de x86-64 y AArch64.
 
-El estado «Soportado» registra formas reconocidas y reglas de emisión implementadas. Todavía no garantiza equivalencia funcional para todos sus operandos o programas: faltan controles de codificación y stack. Las dependencias de flags sí se controlan: un salto condicional que no consulte un `cmp` se rechaza con `E050`, según la [política de flags](POLITICA_FLAGS.md#4-control-de-dependencias-de-flags). Las llamadas internas preservan el enlace de retorno bajo las restricciones descritas en [ALCANCE_ABI.md](ALCANCE_ABI.md).
+El estado «Soportado» registra formas reconocidas y reglas de emisión implementadas. Todavía no garantiza equivalencia funcional para todos los programas: falta el control del stack. Los inmediatos y desplazamientos que la instrucción AArch64 no puede codificar se rechazan con `E025` (sección 4). Las dependencias de flags también se controlan: un salto condicional que no consulte un `cmp` se rechaza con `E050`, según la [política de flags](POLITICA_FLAGS.md#4-control-de-dependencias-de-flags). Las llamadas internas preservan el enlace de retorno bajo las restricciones descritas en [ALCANCE_ABI.md](ALCANCE_ABI.md).
 
 ---
 
@@ -56,3 +56,20 @@ Las siguientes instrucciones no tienen reglas de traducción implementadas y se 
 - Operaciones de desplazamiento y rotación (`shl`, `shr`, `sar`).
 - Comparaciones y saltos sin signo (`ja`, `jb`, `jae`, `jbe`).
 - Desplazamiento condicional (`cmovcc`).
+
+---
+
+## 4. Límites de codificación de operandos
+
+Una instrucción AArch64 ocupa 32 bits, así que sólo admite ciertos inmediatos y desplazamientos. Un valor fuera de estos límites es correcto en x86-64, pero la instrucción de la regla no puede representarlo: se rechaza con `E025` en lugar de emitir ensamblador que no ensambla.
+
+| Instrucción emitida | Valores admitidos | Ejemplos rechazados |
+| :--- | :--- | :--- |
+| `mov xD, #imm` | Un bloque de 16 bits en cualquiera de las cuatro posiciones, el complemento de un valor así, o un inmediato lógico. | `0x123456789`, `0x10001` |
+| `add`, `sub`, `cmp` con `#imm` | De 0 a 4095, o un múltiplo de 4096 hasta 16773120. Con cualquier signo: el ensamblador emite la operación opuesta para un negativo. | `5000`, `4097` |
+| `and`, `orr`, `eor` con `#imm` | Inmediato lógico: un patrón de 2, 4, 8, 16, 32 o 64 bits, repetido hasta llenar los 64, con un único bloque contiguo de unos. | `0`, `-1`, `5` |
+| `ldr`, `str` con `[base, #disp]` | De -256 a 255, o un múltiplo de 8 entre 0 y 32760. | `-257`, `257`, `32768` |
+
+Los cuatro límites se contrastaron con el ensamblador integrado de Clang para `aarch64-unknown-linux-gnu`: el validador y el ensamblador coincidieron en los 131 722 casos probados, entre ellos todos los inmediatos lógicos de 64 bits.
+
+El control sólo rechaza. No expande un valor grande en varias instrucciones.

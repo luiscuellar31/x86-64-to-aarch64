@@ -333,7 +333,8 @@ static void probarCorpusInvalidoSinSobrescribir(const std::string& rutaSalida) {
         {"14_registro_8bits.s", "linea 2: [E021]"},
         {"15_registro_16bits.s", "linea 2: [E021]"},
         {"16_direccionamiento_complejo.s", "linea 2: [E030]"},
-        {"17_salto_sin_cmp.s", "linea 6: [E050]"}
+        {"17_salto_sin_cmp.s", "linea 6: [E050]"},
+        {"18_inmediato_no_codificable.s", "linea 3: [E025]"}
     };
 
     for (const auto& caso : casos) {

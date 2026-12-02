@@ -46,7 +46,7 @@ La interfaz gráfica presenta la entrada x86-64 junto a la salida AArch64, con a
 
 El validador comprueba registros y accesos a memoria de 64 bits, bases locales `rbp`/`rsp`, usos permitidos de `rsp` y etiquetas con una única definición. Las restricciones se detallan en [SINTAXIS_ENTRADA.md](docs/SINTAXIS_ENTRADA.md).
 
-Las pruebas verifican la emisión, los diagnósticos y los mapeos didácticos. Los saltos condicionales sólo se aceptan si consultan las flags de un `cmp` por todos los caminos. Aún faltan comprobaciones generales de codificación de operandos y de alineación, balance y distribución de la pila. La aceptación de un programa y el ensamblado de su salida no demuestran equivalencia funcional para cualquier entrada.
+Las pruebas verifican la emisión, los diagnósticos y los mapeos didácticos. Los saltos condicionales sólo se aceptan si consultan las flags de un `cmp` por todos los caminos. Los inmediatos y desplazamientos que la instrucción AArch64 no puede codificar se rechazan. Aún faltan comprobaciones generales de alineación, balance y distribución de la pila. La aceptación de un programa y el ensamblado de su salida no demuestran equivalencia funcional para cualquier entrada.
 
 ### Capacidades implementadas
 - **Modelo de datos semántico:** Soporte de operandos tipados (registros, inmediatos numéricos de 64 bits, etiquetas y memoria local estructurada con base y desplazamiento).
@@ -60,7 +60,7 @@ Las pruebas verifican la emisión, los diagnósticos y los mapeos didácticos. L
 - **Gestión de pila, prólogo y epílogo:** Traducción de `push reg` y `pop reg`, con registro distinto de `rsp`, mediante `str` con pre-indexado (`[sp, #-16]!`) y `ldr` con post-indexado (`[sp], #16`). Estas reglas conservan una alineación previa de 16 bytes y permiten secuencias canónicas de marco de pila (`push rbp; mov rbp, rsp` y `mov rsp, rbp; pop rbp; ret`).
 - **Memoria local controlada:** Mapeo de accesos a pila con base `rbp` a `x29` y con base `rsp` a `sp` mediante `ldr` y `str`, respetando el orden arquitectónico de operandos (registro primero en `str`) y rechazando direccionamientos complejos no permitidos.
 - **Traducción de 2 a 3 operandos:** Mapeo automático de la semántica destructiva de x86-64 (`add rax, 5`) a la forma explícita de tres operandos en AArch64 (`add x0, x0, #5`).
-- **Diagnósticos estructurados:** Detección de errores con número de línea, códigos tipificados (`E001`, `E014`, `E021`, `E022`, `E023`, `E024`, `E030`, `E040`, `E041`, `E042`, `E050`) y mensajes descriptivos en español. `E041` identifica una etiqueta definida más de una vez, `E042` una etiqueta con nombre de registro AArch64 y `E050` un salto condicional que no consulta las flags de un `cmp`.
+- **Diagnósticos estructurados:** Detección de errores con número de línea, códigos tipificados (`E001`, `E014`, `E021`, `E022`, `E023`, `E024`, `E025`, `E030`, `E040`, `E041`, `E042`, `E050`) y mensajes descriptivos en español. `E025` identifica un operando que la instrucción AArch64 no puede codificar, `E041` una etiqueta definida más de una vez, `E042` una etiqueta con nombre de registro AArch64 y `E050` un salto condicional que no consulta las flags de un `cmp`.
 - **Mapeos didácticos:** Cada instrucción traducida vincula su línea de origen, regla aplicada y explicación técnica del mapeo arquitectónico.
 - **Interfaz de línea de comandos (CLI) estable:** Despachador completo con opciones `--help`, `--version`, `--explain`, `--dump-ir` y salida a archivo mediante `-o <archivo>` o redirección estándar.
 
@@ -131,13 +131,13 @@ Las pruebas de rechazo cubren AVX, SSE, x87, sintaxis AT&T, tamaños no soportad
 
 Si el compilador configurado es Clang con interfaz GNU y backend AArch64 disponible, CTest traduce y ensambla cada archivo `.s` de `examples/validos/` para `aarch64-unknown-linux-gnu`. Cada ejemplo tiene una prueba independiente con tiempo límite, que falla ante errores de traducción o del ensamblador. Se generan archivos objeto sin enlazar ni ejecutar código; no hacen falta bibliotecas del destino. CMake informa si estas pruebas no pueden registrarse con el compilador disponible.
 
-El ensamblado comprueba la sintaxis y codificación de los ejemplos del corpus. El núcleo todavía puede aceptar otros operandos no codificables, y estas pruebas no demuestran equivalencia funcional general.
+El ensamblado comprueba la sintaxis y codificación de los ejemplos del corpus. Estas pruebas no demuestran equivalencia funcional general.
 
 En macOS arm64 se añade una prueba nativa de retornos sucesivos y llamadas anidadas, con tiempo límite. Usa el compilador configurado y el ejemplo `09_llamadas_anidadas.s`; no requiere emulador ni dependencias nuevas.
 
 En ese host, si también se pueden compilar y ejecutar binarios x86-64 mediante Rosetta, se comparan las funciones de `tests/funcionales/` con sus traducciones AArch64. Un arnés común utiliza 16 pares de enteros de 64 bits, incluidos extremos, y repite cada evaluación tres veces. Los casos cubren aritmética, lógica, comparación con signo, un bucle acotado, memoria local y llamadas internas. La adaptación de los dos argumentos pertenece al arnés de pruebas; no amplía la ABI del traductor. CMake comprueba la disponibilidad y las ejecuciones tienen tiempo límite.
 
-Estas comparaciones verifican los casos y entradas indicados; los controles generales de distribución de pila y codificación de operandos siguen pendientes.
+Estas comparaciones verifican los casos y entradas indicados; el control general de la distribución de la pila sigue pendiente.
 
 ### Registro de métricas
 

@@ -28,6 +28,7 @@ namespace CodigosDiagnostico {
     inline const std::string kExcesoOperandos = "E022";
     inline const std::string kFaltanOperandos = "E023";
     inline const std::string kInmediatoInvalido = "E024";
+    inline const std::string kOperandoNoCodificable = "E025";
     inline const std::string kSintaxisInvalida = "E030";
     inline const std::string kEtiquetaNoDefinida = "E040";
     inline const std::string kEtiquetaDuplicada = "E041";

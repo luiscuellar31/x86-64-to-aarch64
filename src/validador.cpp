@@ -1,5 +1,6 @@
 #include "validador.hpp"
 #include "analisis_flags.hpp"
+#include "codificacion_aarch64.hpp"
 #include "tabla_registros.hpp"
 #include <unordered_set>
 
@@ -40,6 +41,13 @@ static bool validarMemoriaLocal(const OperandoMemoria& memoria, int numeroLinea,
     if (memoria.anchoBits != 64) {
         gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                             "los accesos a memoria local solo admiten un ancho de 64 bits");
+        return false;
+    }
+    if (!esDesplazamientoDeMemoria(memoria.desplazamiento)) {
+        gestor.agregarError(CodigosDiagnostico::kOperandoNoCodificable, numeroLinea,
+                            "el desplazamiento " + std::to_string(memoria.desplazamiento) +
+                            " no cabe en ldr/str de AArch64: debe estar entre -256 y 255, "
+                            "o ser un multiplo de 8 entre 0 y 32760");
         return false;
     }
     return true;
@@ -159,6 +167,11 @@ static bool validarFuenteMovimiento(const Operando& fuente, const Operando& dest
                                 "no se admite almacenar una constante inmediata directamente en memoria en este subconjunto");
             return false;
         }
+        if (!esInmediatoDeMovimiento(fuente.valorNumerico)) {
+            gestor.agregarError(CodigosDiagnostico::kOperandoNoCodificable, numeroLinea,
+                                "el inmediato " + fuente.valor + " no puede cargarse con una sola instruccion mov de AArch64");
+            return false;
+        }
         return true;
     }
     if (fuente.esMemoria()) {
@@ -206,6 +219,38 @@ static bool validarMovimiento(const Instruccion& instruccion, GestorDiagnosticos
     return validarFormaMovimientoConRsp(instruccion, gestor);
 }
 
+static bool esOperacionLogica(const Instruccion& instruccion) {
+    return instruccion.codigoOperacion == CodigoOperacion::And ||
+           instruccion.codigoOperacion == CodigoOperacion::Or ||
+           instruccion.codigoOperacion == CodigoOperacion::Xor;
+}
+
+// Comprueba que el inmediato fuente quepa en la instruccion AArch64 de la operacion.
+static bool validarInmediatoBinario(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
+    const Operando& fuente = instruccion.operando(1);
+    std::string mnemonico = codigoOperacionATexto(instruccion.codigoOperacion);
+
+    if (esOperacionLogica(instruccion)) {
+        if (!esInmediatoLogico(fuente.valorNumerico)) {
+            gestor.agregarError(CodigosDiagnostico::kOperandoNoCodificable, instruccion.numeroLinea,
+                                "el inmediato " + fuente.valor + " no es codificable en '" + mnemonico +
+                                "' de AArch64: las operaciones logicas solo admiten un patron repetido "
+                                "con un unico bloque contiguo de unos");
+            return false;
+        }
+        return true;
+    }
+
+    if (!esInmediatoAritmetico(fuente.valorNumerico)) {
+        gestor.agregarError(CodigosDiagnostico::kOperandoNoCodificable, instruccion.numeroLinea,
+                            "el inmediato " + fuente.valor + " no es codificable en '" + mnemonico +
+                            "' de AArch64: admite de 0 a 4095, o un multiplo de 4096 hasta 16773120, "
+                            "con cualquier signo");
+        return false;
+    }
+    return true;
+}
+
 static bool validarFormaBinariaConRsp(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     const Operando& destino = instruccion.operando(0);
     const Operando& fuente = instruccion.operando(1);
@@ -218,10 +263,7 @@ static bool validarFormaBinariaConRsp(const Instruccion& instruccion, GestorDiag
 
     // En x86-64 el destino es tambien la primera fuente, y las operaciones logicas de AArch64
     // no aceptan sp como fuente. add, sub y cmp si lo aceptan.
-    bool esOperacionLogica = instruccion.codigoOperacion == CodigoOperacion::And ||
-                             instruccion.codigoOperacion == CodigoOperacion::Or ||
-                             instruccion.codigoOperacion == CodigoOperacion::Xor;
-    if (esOperacionLogica && esRegistroRsp(destino)) {
+    if (esOperacionLogica(instruccion) && esRegistroRsp(destino)) {
         gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, instruccion.numeroLinea,
                             "la instruccion '" + mnemonico + "' no admite rsp como registro destino");
         return false;
@@ -263,7 +305,10 @@ static bool validarOperacionConDestinoRegistro(const Instruccion& instruccion, G
         return validarFormaBinariaConRsp(instruccion, gestor);
     }
     if (fuente.esInmediato()) {
-        return validarFormaBinariaConRsp(instruccion, gestor);
+        if (!validarFormaBinariaConRsp(instruccion, gestor)) {
+            return false;
+        }
+        return validarInmediatoBinario(instruccion, gestor);
     }
     gestor.agregarError(CodigosDiagnostico::kFormaOperandoNoSoportada, numeroLinea,
                         "el operando fuente de '" + mnemonico + "' debe ser un registro o un valor inmediato");
