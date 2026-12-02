@@ -4,7 +4,9 @@
 #include "resultado_traduccion.hpp"
 #include <QString>
 #include <QWidget>
+#include <filesystem>
 
+class PanelAsistente;
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
@@ -17,11 +19,17 @@ class QPushButton;
  * AArch64 que corresponden a la linea x86-64 actual, segun los mapeos del mismo resultado.
  * Al detener el puntero sobre una linea de cualquiera de los dos paneles, un globo explica
  * su traduccion con esos mismos mapeos. Si la traduccion se rechaza, marca las lineas con
- * error y muestra cada diagnostico con su categoria y su sugerencia.
+ * error y muestra cada diagnostico con su categoria y su sugerencia. El panel del asistente
+ * responde preguntas sobre la linea del cursor; la traduccion no depende de el.
  */
 class VentanaTraductor : public QWidget {
 public:
-    explicit VentanaTraductor(QWidget* padre = nullptr);
+    /**
+     * @param raizDelProyecto Carpeta con la documentacion que consulta el asistente.
+     * @param puertoDelAsistente Puerto de 127.0.0.1 donde escucha el servicio del modelo.
+     */
+    VentanaTraductor(const std::filesystem::path& raizDelProyecto, int puertoDelAsistente,
+                     QWidget* padre = nullptr);
 
     // Devuelven false, tras mostrar el motivo en el panel inferior, si el archivo no pudo usarse.
     bool cargarArchivo(const QString& ruta);
@@ -43,6 +51,7 @@ private:
     QPlainTextEdit* salidaAArch64;
     QPlainTextEdit* explicaciones;
     QLabel* detalleDeLinea;
+    PanelAsistente* panelAsistente;
     QPushButton* botonTraducir;
     QPushButton* botonLimpiar;
     QPushButton* botonCargar;

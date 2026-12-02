@@ -233,21 +233,38 @@ option(CONSTRUIR_GUI "Construir la interfaz gráfica con Qt Widgets" OFF)
 if(CONSTRUIR_GUI)
     find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 
-    add_executable(x86_64_to_aarch64_gui src/gui/main_gui.cpp src/gui/ventana_traductor.cpp)
-    target_include_directories(x86_64_to_aarch64_gui PRIVATE src/gui)
-    target_link_libraries(x86_64_to_aarch64_gui PRIVATE traductor_nucleo Qt6::Widgets)
+    # La ventana y el panel del asistente, compartidos por la aplicacion y sus pruebas.
+    add_library(ventana_grafica STATIC src/gui/ventana_traductor.cpp src/gui/panel_asistente.cpp)
+    target_include_directories(ventana_grafica PUBLIC src/gui)
+    target_link_libraries(ventana_grafica PUBLIC asistente Qt6::Widgets Qt6::Network)
 
-    add_executable(test_ventana_traductor tests/test_ventana_traductor.cpp src/gui/ventana_traductor.cpp)
-    target_include_directories(test_ventana_traductor PRIVATE src/gui)
-    target_link_libraries(test_ventana_traductor PRIVATE traductor_nucleo Qt6::Widgets)
-    add_test(NAME TestVentanaTraductor COMMAND test_ventana_traductor
+    add_executable(x86_64_to_aarch64_gui src/gui/main_gui.cpp)
+    target_link_libraries(x86_64_to_aarch64_gui PRIVATE ventana_grafica)
+    # Documentacion que consulta el asistente si no se indica otra carpeta al iniciar la ventana.
+    target_compile_definitions(x86_64_to_aarch64_gui PRIVATE
+        RAIZ_PROYECTO="${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+
+    # Registra una suite de la interfaz grafica: se ejecuta sin pantalla.
+    function(agregar_prueba_grafica nombreObjetivo nombrePrueba)
+        add_executable(${nombreObjetivo} tests/${nombreObjetivo}.cpp)
+        target_link_libraries(${nombreObjetivo} PRIVATE ventana_grafica)
+        target_compile_definitions(${nombreObjetivo} PRIVATE
+            RAIZ_PROYECTO="${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        conservar_assert(${nombreObjetivo})
+        add_test(NAME ${nombrePrueba} COMMAND ${nombreObjetivo} ${ARGN})
+        set_tests_properties(${nombrePrueba} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
+        set(objetivosPrueba ${objetivosPrueba} ${nombreObjetivo} PARENT_SCOPE)
+    endfunction()
+
+    agregar_prueba_grafica(test_ventana_traductor TestVentanaTraductor
         "${CMAKE_CURRENT_BINARY_DIR}/ventana_traductor.png")
-    set_tests_properties(TestVentanaTraductor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
-    conservar_assert(test_ventana_traductor)
-    list(APPEND objetivosPrueba test_ventana_traductor)
+    # El panel del asistente se prueba contra un servicio falso: no necesita ningun modelo.
+    agregar_prueba_grafica(test_panel_asistente TestPanelAsistente)
 
     # Pasa las preguntas de evaluacion por un modelo servido en el equipo. Usa la red de Qt
-    # para consultar al servicio, igual que lo hara la ventana.
+    # para consultar al servicio, igual que la ventana.
     add_executable(evaluar_modelo EXCLUDE_FROM_ALL
         tests/asistente/evaluar_modelo.cpp
         tests/asistente/calificacion_respuesta.cpp

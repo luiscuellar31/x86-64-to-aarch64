@@ -1,4 +1,5 @@
 #include "ventana_traductor.hpp"
+#include "panel_asistente.hpp"
 #include "traductor.hpp"
 #include <QFile>
 #include <QFileDialog>
@@ -98,12 +99,15 @@ static QWidget* crearPanel(const QString& titulo, QPlainTextEdit* editor) {
     return panel;
 }
 
-VentanaTraductor::VentanaTraductor(QWidget* padre) : QWidget(padre) {
+VentanaTraductor::VentanaTraductor(const std::filesystem::path& raizDelProyecto, int puertoDelAsistente,
+                                   QWidget* padre)
+    : QWidget(padre) {
     setWindowTitle("Traductor x86-64 a AArch64");
-    resize(1000, 700);
+    resize(1100, 780);
 
     crearEditores();
     crearBotones();
+    panelAsistente = new PanelAsistente(raizDelProyecto, puertoDelAsistente, kTiempoMaximoDeRespuestaMs, this);
     organizarVentana();
     conectarAcciones();
 }
@@ -167,16 +171,18 @@ void VentanaTraductor::organizarVentana() {
     detalleDeLinea->setObjectName("detalleDeLinea");
     detalleDeLinea->setWordWrap(true);
 
-    auto* etiquetaExplicaciones = new QLabel("&Explicaciones y diagnósticos", this);
-    etiquetaExplicaciones->setBuddy(explicaciones);
+    auto* panelesInferiores = new QSplitter(Qt::Horizontal, this);
+    panelesInferiores->addWidget(crearPanel("&Explicaciones y diagnósticos", explicaciones));
+    panelesInferiores->addWidget(panelAsistente);
+    panelesInferiores->setStretchFactor(0, 1);
+    panelesInferiores->setStretchFactor(1, 1);
 
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(restricciones);
     layout->addWidget(paneles, 3);
     layout->addWidget(detalleDeLinea);
     layout->addLayout(acciones);
-    layout->addWidget(etiquetaExplicaciones);
-    layout->addWidget(explicaciones, 1);
+    layout->addWidget(panelesInferiores, 2);
 }
 
 void VentanaTraductor::conectarAcciones() {
@@ -203,6 +209,7 @@ void VentanaTraductor::invalidarResultado() {
 
 void VentanaTraductor::actualizarCorrespondencia() {
     int lineaX86 = entradaX86->textCursor().blockNumber() + 1;
+    panelAsistente->fijarLineaSeleccionada(resultadoVigente, lineaX86);
     const MapeoTraduccion* mapeo = resultadoVigente.buscarMapeoPorLineaX86(lineaX86);
 
     // Comentarios, lineas vacias y entradas sin traducir no tienen correspondencia.

@@ -1,14 +1,17 @@
+#include "ayuda_pruebas_graficas.hpp"
 #include "ventana_traductor.hpp"
 #include <QApplication>
 #include <QFile>
 #include <QHelpEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QToolTip>
 #include <cassert>
+#include <filesystem>
 #include <iostream>
 
 static QByteArray leerArchivo(const QString& ruta) {
@@ -38,7 +41,9 @@ static void pedirGlobo(QPlainTextEdit* editor, int linea) {
 
 int main(int argc, char* argv[]) {
     QApplication aplicacion(argc, argv);
-    VentanaTraductor ventana;
+    // El asistente no tiene servicio al que consultar: la ventana debe funcionar igual.
+    int puertoDelAsistente = puertoSinServicio();
+    VentanaTraductor ventana(std::filesystem::path(RAIZ_PROYECTO), puertoDelAsistente);
     auto* entrada = ventana.findChild<QPlainTextEdit*>("entradaX86");
     auto* salida = ventana.findChild<QPlainTextEdit*>("salidaAArch64");
     auto* explicaciones = ventana.findChild<QPlainTextEdit*>("explicaciones");
@@ -196,6 +201,29 @@ int main(int argc, char* argv[]) {
         assert(globoDeLlamada.contains("str x30, [sp, #-16]!<br>bl f<br>ldr x30, [sp], #16"));
     }
 
+    // Asistente: la pregunta se refiere a la linea del cursor, y sin servicio del modelo la
+    // ventana lo indica y conserva la traduccion.
+    auto* contextoDelAsistente = ventana.findChild<QLabel*>("contextoDelAsistente");
+    auto* estadoDelAsistente = ventana.findChild<QLabel*>("estadoDelAsistente");
+    auto* preguntaAlAsistente = ventana.findChild<QLineEdit*>("preguntaAlAsistente");
+    auto* preguntar = ventana.findChild<QPushButton*>("botonPreguntar");
+    assert(contextoDelAsistente && estadoDelAsistente && preguntaAlAsistente && preguntar);
+    assert(contextoDelAsistente->text().contains("línea 5"));
+    moverCursorALinea(entrada, 1);
+    assert(contextoDelAsistente->text().contains("Pregunta general"));
+    moverCursorALinea(entrada, 3);
+    assert(contextoDelAsistente->text().contains("línea 3"));
+    QString salidaAntesDePreguntar = salida->toPlainText();
+    preguntaAlAsistente->setText("¿Por qué son tres instrucciones?");
+    preguntar->click();
+    assert(esperarHasta([preguntar]() { return preguntar->isEnabled(); }));
+    assert(estadoDelAsistente->text().contains("El asistente no está disponible"));
+    assert(salida->toPlainText() == salidaAntesDePreguntar && guardar->isEnabled());
+    assert(salida->extraSelections().size() == 3);
+    // Al cambiar la entrada, la linea deja de tener traduccion por la que preguntar.
+    entrada->appendPlainText("; otro cambio");
+    assert(contextoDelAsistente->text().contains("Pregunta general"));
+
     if (argc == 2) {
         entrada->setPlainText("mov rax, 42\ncall doble\nret\ndoble: add rax, rax\nret\n");
         traducir->click();
@@ -214,6 +242,6 @@ int main(int argc, char* argv[]) {
 
         assert(ventana.grab().save(QString::fromLocal8Bit(argv[1])));
     }
-    std::cout << "Doble panel, traducción, diagnósticos y archivos comprobados.\n";
+    std::cout << "Doble panel, traducción, diagnósticos, archivos y asistente sin servicio comprobados.\n";
     return 0;
 }
