@@ -1,3 +1,4 @@
+#include "estilo_visual.hpp"
 #include "opciones_ventana.hpp"
 #include "ventana_traductor.hpp"
 #include <QApplication>
@@ -30,6 +31,7 @@ int main(int argc, char* argv[]) {
     std::filesystem::path raizDelProyecto = elegirCarpetaDeLaDocumentacion(
         analisis.opciones.carpetaDeLaDocumentacion, carpetaDelEjecutable, RAIZ_PROYECTO);
 
+    aplicarEstiloVisual(aplicacion);
     VentanaTraductor ventana(raizDelProyecto, analisis.opciones.puertoDelAsistente);
     ventana.show();
     return aplicacion.exec();

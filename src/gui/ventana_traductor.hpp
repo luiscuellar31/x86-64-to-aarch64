@@ -59,6 +59,8 @@ private:
 
     // Ultima traduccion de la entrada actual: con mapeos si se acepto, con diagnosticos si se rechazo.
     ResultadoTraduccion resultadoVigente;
+    // Texto de la entrada la ultima vez que cambio, para distinguir una edicion de un cambio de color.
+    QString textoDeLaEntrada;
 
     // Pasos de la construccion de la ventana, en el orden en que se ejecutan.
     void crearEditores();
@@ -68,10 +70,14 @@ private:
 
     void traducir();
     void limpiar();
+    void atenderCambioDeLaEntrada();
     // Borra la salida anterior y deshabilita Guardar: ya no corresponde a la entrada actual.
     void invalidarResultado();
-    // Resalta la linea x86-64 del cursor y sus lineas AArch64, y muestra la regla aplicada.
+    // Resalta la linea x86-64 del cursor y sus lineas AArch64, y muestra la regla aplicada o,
+    // si la linea tiene un diagnostico, su error.
     void actualizarCorrespondencia();
+    // Texto del recuadro bajo el codigo. El tono es "regla", "error" o "neutro".
+    void mostrarDetalleDeLinea(const QString& texto, const char* tono);
     void elegirEntrada();
     void elegirSalida();
     void mostrarErrorArchivo(const QString& mensaje);

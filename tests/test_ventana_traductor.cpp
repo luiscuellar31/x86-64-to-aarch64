@@ -1,4 +1,6 @@
 #include "ayuda_pruebas_graficas.hpp"
+#include "editor_codigo.hpp"
+#include "estilo_visual.hpp"
 #include "ventana_traductor.hpp"
 #include <QApplication>
 #include <QFile>
@@ -9,6 +11,7 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTextBlock>
+#include <QTextLayout>
 #include <QToolTip>
 #include <cassert>
 #include <filesystem>
@@ -39,8 +42,66 @@ static void pedirGlobo(QPlainTextEdit* editor, int linea) {
     QApplication::sendEvent(editor->viewport(), &peticion);
 }
 
+// Color con el que el editor muestra el caracter de una posicion de la linea. Invalido si la
+// posicion no tiene color propio.
+static QColor colorDelCodigo(const QTextBlock& linea, int posicion) {
+    for (const QTextLayout::FormatRange& tramo : linea.layout()->formats()) {
+        if (posicion >= tramo.start && posicion < tramo.start + tramo.length) {
+            return tramo.format.foreground().color();
+        }
+    }
+    return QColor();
+}
+
+// El editor de codigo numera las lineas y colorea el texto sin modificarlo.
+static void probarEditorDeCodigo() {
+    EditorDeCodigo editor;
+    ColoresDeLaInterfaz colores = coloresDeLaInterfaz();
+
+    const QString codigo = "inicio: mov rax, 42 ; valor\n    str x19, [sp, #-16]!\n; solo comentario\nfin:\n";
+    editor.setPlainText(codigo);
+    QCoreApplication::processEvents();
+
+    // Etiqueta, instruccion, numero y comentario, cada uno con su color; el resto, sin color propio.
+    QTextBlock primera = editor.document()->findBlockByNumber(0);
+    assert(colorDelCodigo(primera, 0) == colores.codigoEtiqueta);
+    assert(colorDelCodigo(primera, 8) == colores.codigoInstruccion);
+    assert(!colorDelCodigo(primera, 12).isValid());
+    assert(colorDelCodigo(primera, 17) == colores.codigoNumero);
+    assert(colorDelCodigo(primera, 20) == colores.codigoComentario);
+    assert(colorDelCodigo(primera, 26) == colores.codigoComentario);
+
+    // Las cifras de un registro no son un numero; el inmediato con "#" si lo es, con su signo.
+    QTextBlock segunda = editor.document()->findBlockByNumber(1);
+    assert(colorDelCodigo(segunda, 4) == colores.codigoInstruccion);
+    assert(!colorDelCodigo(segunda, 9).isValid());
+    assert(colorDelCodigo(segunda, 18) == colores.codigoNumero);
+    assert(colorDelCodigo(segunda, 21) == colores.codigoNumero);
+
+    // Una linea de comentario no tiene instruccion, y una etiqueta sola tampoco.
+    assert(colorDelCodigo(editor.document()->findBlockByNumber(2), 2) == colores.codigoComentario);
+    assert(colorDelCodigo(editor.document()->findBlockByNumber(3), 0) == colores.codigoEtiqueta);
+
+    // Colorear, y volver a hacerlo al cambiar el tema del sistema, no modifica el texto ni lo
+    // añade al historial de deshacer.
+    QEvent cambioDePaleta(QEvent::PaletteChange);
+    QCoreApplication::sendEvent(&editor, &cambioDePaleta);
+    QCoreApplication::processEvents();
+    assert(editor.toPlainText() == codigo);
+    assert(colorDelCodigo(primera, 8) == colores.codigoInstruccion);
+
+    // La franja de numeros se ensancha cuando las lineas pasan a tener tres cifras.
+    int anchoConPocasLineas = editor.anchoDeLaFranjaDeNumeros();
+    assert(anchoConPocasLineas > 0);
+    editor.setPlainText(QString("ret\n").repeated(120));
+    assert(editor.anchoDeLaFranjaDeNumeros() > anchoConPocasLineas);
+}
+
 int main(int argc, char* argv[]) {
     QApplication aplicacion(argc, argv);
+    // El mismo aspecto que la aplicacion: la captura que se guarda al final lo refleja.
+    aplicarEstiloVisual(aplicacion);
+    probarEditorDeCodigo();
     // El asistente no tiene servicio al que consultar: la ventana debe funcionar igual.
     int puertoDelAsistente = puertoSinServicio();
     VentanaTraductor ventana(std::filesystem::path(RAIZ_PROYECTO), puertoDelAsistente);
@@ -77,8 +138,15 @@ int main(int argc, char* argv[]) {
     assert(salida->extraSelections().size() == 1);
     assert(salida->extraSelections()[0].cursor.blockNumber() == 1);
     assert(detalle->text().contains("Línea 2") && detalle->text().contains("ARITH_ADD_IMM"));
+    assert(detalle->property("tono").toString() == "regla");
     // Mover el cursor no es una edicion: la traduccion sigue vigente.
     assert(salida->toPlainText() == codigoEsperado && guardar->isEnabled());
+    // Volver a colorear el codigo tampoco lo es.
+    QEvent cambioDePaleta(QEvent::PaletteChange);
+    QCoreApplication::sendEvent(entrada, &cambioDePaleta);
+    QCoreApplication::processEvents();
+    assert(salida->toPlainText() == codigoEsperado && guardar->isEnabled());
+    assert(dynamic_cast<EditorDeCodigo*>(entrada) != nullptr && dynamic_cast<EditorDeCodigo*>(salida) != nullptr);
 
     // Globos: la misma explicacion desde la linea x86-64 y desde su linea AArch64.
     QString globoDeSuma = ventana.globoDeLineaX86(2);
@@ -110,6 +178,7 @@ int main(int argc, char* argv[]) {
     entrada->appendPlainText("; cambio de entrada");
     assert(salida->extraSelections().isEmpty() && entrada->extraSelections().isEmpty());
     assert(!detalle->text().contains("regla"));
+    assert(detalle->property("tono").toString() == "neutro");
     assert(ventana.globoDeLineaX86(2).isEmpty() && ventana.globoDeLineaAArch64(2).isEmpty());
     assert(salida->toPlainText().isEmpty());
     assert(explicaciones->toPlainText().isEmpty());
@@ -125,6 +194,13 @@ int main(int argc, char* argv[]) {
     // Una traduccion rechazada no deja correspondencias.
     moverCursorALinea(entrada, 2);
     assert(salida->extraSelections().isEmpty() && !detalle->text().contains("regla"));
+    // En su lugar, el detalle bajo el codigo explica el error de la linea del cursor.
+    assert(detalle->property("tono").toString() == "error");
+    assert(detalle->text().contains("Línea 2") && detalle->text().contains("E021"));
+    assert(detalle->text().contains("Sugerencia: use un registro de 64 bits"));
+    moverCursorALinea(entrada, 3);
+    assert(detalle->property("tono").toString() == "neutro" && !detalle->text().contains("E021"));
+    moverCursorALinea(entrada, 2);
 
     // Errores legibles: categoria y sugerencia en el panel, y la linea marcada en la entrada.
     assert(explicaciones->toPlainText().contains("categoria: Registro no soportado"));

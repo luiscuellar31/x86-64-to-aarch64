@@ -1,5 +1,6 @@
 #include "ayuda_pruebas_graficas.hpp"
 #include "compositor_consulta.hpp"
+#include "estilo_visual.hpp"
 #include "panel_asistente.hpp"
 #include "traductor.hpp"
 #include <QApplication>
@@ -251,8 +252,9 @@ void probarPreguntaConRespuesta() {
     QString mostrado = controles.respuesta->toPlainText();
     assert(mostrado.startsWith("Cada push reserva 16 bytes en AArch64.\nFuentes: [1]"));
     assert(mostrado.contains("Fragmentos de la documentación que recibió el modelo:"));
-    assert(mostrado.contains("[1] docs/") && mostrado.contains("[5] docs/") && !mostrado.contains("[6]"));
-    assert(mostrado.contains(", sección: "));
+    assert(mostrado.contains("\n[1] ") && mostrado.contains("\n[5] ") && !mostrado.contains("[6]"));
+    // De cada fragmento, el archivo y el titulo de su seccion.
+    assert(mostrado.contains(".md · ") && !mostrado.contains("docs/"));
     assert(!mostrado.contains("datos de la línea"));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
 
@@ -301,7 +303,7 @@ void probarTextoProgresivo() {
     QString completa = controles.respuesta->toPlainText();
     assert(completa.startsWith("La instrucción `push` reserva dieciséis bytes en la pila de AArch64, "
                                "y `pop` los libera después.\nFuentes: [1]\n\n"
-                               "Fragmentos de la documentación que recibió el modelo:\n[1] docs/"));
+                               "Fragmentos de la documentación que recibió el modelo:\n[1] "));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
 
     // Si el servicio enmudece a media respuesta, la consulta se cancela y el texto a medias se retira.
@@ -554,6 +556,7 @@ void probarDocumentacionIlegible() {
 
 int main(int argc, char* argv[]) {
     QApplication aplicacion(argc, argv);
+    aplicarEstiloVisual(aplicacion);
     std::cout << "=== Pruebas del panel del asistente, con un servicio falso ===\n";
     probarPreguntaConRespuesta();
     probarTextoProgresivo();

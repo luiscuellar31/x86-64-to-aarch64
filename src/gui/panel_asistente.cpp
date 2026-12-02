@@ -1,6 +1,7 @@
 #include "panel_asistente.hpp"
 #include "base_conocimiento.hpp"
 #include "contexto_de_linea.hpp"
+#include "estilo_visual.hpp"
 #include <QCheckBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -73,6 +74,8 @@ static QJsonObject extraerNovedadDelEvento(const QByteArray& linea) {
 }
 
 // Lista numerada de lo que recibio el modelo, con los mismos numeros que usa su linea de fuentes.
+// De cada fragmento se muestra el archivo y el titulo de su seccion: bastan para encontrarlo, y la
+// ruta completa no cabe en un panel estrecho.
 static QString describirMaterialEnviado(const ConsultaPreparada& consulta, int lineaDeLaConsulta) {
     QString material;
     if (!consulta.fragmentos.empty()) {
@@ -80,9 +83,10 @@ static QString describirMaterialEnviado(const ConsultaPreparada& consulta, int l
     }
     for (size_t indice = 0; indice < consulta.fragmentos.size(); ++indice) {
         const Fragmento& fragmento = consulta.fragmentos[indice].fragmento;
-        material += QString("[%1] %2, sección: %3\n")
+        std::string archivo = std::filesystem::path(fragmento.documento).filename().string();
+        material += QString("[%1] %2 · %3\n")
             .arg(indice + 1)
-            .arg(QString::fromStdString(fragmento.documento), QString::fromStdString(fragmento.ruta));
+            .arg(QString::fromStdString(archivo), QString::fromStdString(fragmento.titulo));
     }
     if (lineaDeLaConsulta > 0) {
         material += QString("También recibió los datos de la línea %1 del programa.\n").arg(lineaDeLaConsulta);
@@ -109,48 +113,52 @@ void PanelAsistente::crearControles() {
     pregunta = new QLineEdit(this);
     pregunta->setObjectName("preguntaAlAsistente");
     pregunta->setPlaceholderText("Por ejemplo: ¿por qué esta línea usa tres operandos?");
-    auto* etiquetaPregunta = new QLabel("A&sistente — pregunta", this);
-    etiquetaPregunta->setBuddy(pregunta);
+    QLabel* titulo = crearTituloDeTarjeta("A&sistente", pregunta, this);
+    QLabel* leyenda = crearTextoSecundario("Pregunta sobre el traductor o sobre la línea del cursor.", this);
 
     botonPreguntar = new QPushButton("&Preguntar", this);
     botonPreguntar->setObjectName("botonPreguntar");
+    botonPreguntar->setProperty("principal", true);
     botonCancelar = new QPushButton("Ca&ncelar", this);
     botonCancelar->setObjectName("botonCancelar");
     // Cancelar solo se habilita mientras hay una consulta en curso.
     botonCancelar->setEnabled(false);
 
-    contexto = new QLabel(kTextoSinLinea, this);
+    contexto = crearTextoSecundario(kTextoSinLinea, this);
     contexto->setObjectName("contextoDelAsistente");
-    contexto->setWordWrap(true);
 
     razonar = new QCheckBox("&Razonar antes de responder (más lento)", this);
     razonar->setObjectName("razonarAntesDeResponder");
 
-    estado = new QLabel(
+    estado = crearTextoSecundario(
         QString("Responde con la documentación del proyecto y un modelo local en %1.")
             .arg(direccionDelServicio), this);
     estado->setObjectName("estadoDelAsistente");
-    estado->setWordWrap(true);
     // Los mensajes de error de la red se muestran tal cual, sin interpretarlos como formato.
     estado->setTextFormat(Qt::PlainText);
 
     respuesta = new QPlainTextEdit(this);
     respuesta->setObjectName("respuestaDelAsistente");
     respuesta->setReadOnly(true);
+    respuesta->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     respuesta->setPlaceholderText("Aquí se mostrará la respuesta, con los fragmentos de la documentación consultados.");
 
-    auto* filaDePregunta = new QHBoxLayout;
-    filaDePregunta->addWidget(pregunta);
-    filaDePregunta->addWidget(botonPreguntar);
-    filaDePregunta->addWidget(botonCancelar);
+    auto* filaDeAcciones = new QHBoxLayout;
+    filaDeAcciones->setSpacing(8);
+    filaDeAcciones->addStretch();
+    filaDeAcciones->addWidget(botonCancelar);
+    filaDeAcciones->addWidget(botonPreguntar);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(etiquetaPregunta);
-    layout->addLayout(filaDePregunta);
+    layout->setSpacing(8);
+    layout->addWidget(titulo);
+    layout->addWidget(leyenda);
+    layout->addWidget(pregunta);
     layout->addWidget(contexto);
     layout->addWidget(razonar);
-    layout->addWidget(respuesta);
+    layout->addLayout(filaDeAcciones);
+    layout->addWidget(respuesta, 1);
     layout->addWidget(estado);
 
     connect(botonPreguntar, &QPushButton::clicked, this, &PanelAsistente::preguntar);

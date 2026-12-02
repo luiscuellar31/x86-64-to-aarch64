@@ -235,6 +235,8 @@ if(CONSTRUIR_GUI)
 
     # La ventana y el panel del asistente, compartidos por la aplicacion y sus pruebas.
     add_library(ventana_grafica STATIC
+        src/gui/editor_codigo.cpp
+        src/gui/estilo_visual.cpp
         src/gui/opciones_ventana.cpp
         src/gui/panel_asistente.cpp
         src/gui/ventana_traductor.cpp
