@@ -78,7 +78,9 @@ x86-64-to-aarch64/
 │   ├── INSTRUCCIONES_SOPORTADAS.md
 │   ├── POLITICA_REGISTROS.md
 │   ├── POLITICA_FLAGS.md
-│   └── ALCANCE_ABI.md
+│   ├── ALCANCE_ABI.md
+│   ├── METRICAS.md
+│   └── ASISTENTE_DIDACTICO.md
 ├── include/                # Encabezados públicos de la biblioteca traductor_nucleo
 │   ├── texto.hpp
 │   ├── instruccion.hpp
