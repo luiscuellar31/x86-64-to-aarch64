@@ -199,13 +199,15 @@ cmake --build build-gui
 
 `CMAKE_PREFIX_PATH` debe apuntar al directorio de la instalación que contiene `lib/cmake/Qt6/`; puede omitirse si CMake ya encuentra Qt. La construcción se verificó con Qt 6.11.2 y AppleClang 21 en macOS arm64. Qt debe ser compatible con el SDK instalado: en este entorno, Qt 6.8.3 falló al enlazar por una dependencia de AGL ausente del SDK.
 
+La ventana tiene tres zonas: a la izquierda, el código x86-64 y su traducción, con las explicaciones debajo; a la derecha, el asistente. Usa un aspecto propio, igual en todos los sistemas, que sigue el tema claro u oscuro del equipo. Los dos paneles de código numeran las líneas, que son las que citan los diagnósticos, y colorean comentarios, etiquetas, instrucciones y números. El color distingue el texto por su forma; no indica qué acepta el traductor.
+
 La entrada admite edición y carga de archivos UTF-8. **Traducir** llama a `Traductor::traducir`; la salida y el panel inferior son de sólo lectura. **Limpiar** vacía los paneles. **Guardar** escribe únicamente la salida actual mediante `QSaveFile`, que reemplaza el archivo al completar la escritura. Si falla la lectura, se conserva la entrada anterior; si cambia la entrada o se rechaza una traducción, se borra el resultado anterior y se deshabilita Guardar para evitar guardar una salida desactualizada.
 
 Después de traducir, al mover el cursor por la entrada se resaltan la línea x86-64 actual y las líneas AArch64 que le corresponden, y bajo los paneles aparece la regla aplicada con su explicación. Un `call` resalta sus tres instrucciones. Los comentarios y las líneas vacías no tienen correspondencia. Al editar la entrada, el resaltado desaparece junto con la salida.
 
 Al detener el puntero sobre una línea de cualquiera de los dos paneles aparece un globo con la instrucción x86-64, su traducción, la regla aplicada con su explicación y la correspondencia de registros. Si la línea produjo varias instrucciones AArch64, el globo lo indica. Los globos se componen con los mapeos del núcleo y no dependen de ningún servicio adicional.
 
-Si la traducción se rechaza, el panel inferior muestra cada error con su línea, su categoría y una sugerencia, y las líneas con error quedan marcadas en la entrada. El globo de una línea marcada repite su diagnóstico.
+Si la traducción se rechaza, el panel inferior muestra cada error con su línea, su categoría y una sugerencia, y las líneas con error quedan marcadas en la entrada. Al poner el cursor en una línea marcada, el recuadro bajo el código muestra su error y la sugerencia. El globo de una línea marcada repite su diagnóstico.
 
 Cargar y Limpiar conservan el historial de deshacer del editor: se puede recuperar la entrada anterior con Deshacer. La recuperación vuelve a requerir una traducción para generar y guardar la salida correspondiente.
 
@@ -223,7 +225,7 @@ El modelo con el que se midió el asistente es Qwen3.5-4B con cuantización `Q4_
 
 Si el cursor está en una línea traducida o con error, la pregunta se refiere a ella: el modelo recibe la instrucción, su traducción, la regla aplicada, los registros y los diagnósticos, además de los cinco fragmentos de la documentación más pertinentes. Con el cursor en otra línea, la pregunta se responde sólo con la documentación.
 
-La respuesta aparece según la escribe el modelo, como texto plano, y **Cancelar** interrumpe la consulta mientras dura. Al terminar se listan debajo, numerados, los fragmentos que recibió el modelo, con su documento y su sección; son los números que el modelo cita en su línea de fuentes.
+La respuesta aparece según la escribe el modelo, como texto plano, y **Cancelar** interrumpe la consulta mientras dura. Al terminar se listan debajo, numerados, los fragmentos que recibió el modelo, con el archivo y el título de su sección; son los números que el modelo cita en su línea de fuentes.
 
 Por defecto el modelo responde sin razonar, en unos 8 segundos. La casilla **Razonar antes de responder** le pide razonar primero, con una cota de 512 tokens: acierta algo más y tarda algo más de medio minuto. El razonamiento no se muestra.
 
@@ -245,7 +247,7 @@ Sin `--docs`, el asistente usa la carpeta del ejecutable si contiene `docs/conoc
 
 Con `CONSTRUIR_GUI=ON`, CTest añade tres pruebas, que se ejecutan con `QT_QPA_PLATFORM=offscreen`:
 
-- `TestVentanaTraductor` comprueba los paneles, traducción, rechazo, invalidación de resultados, correspondencia entre líneas, globos, presentación de errores, carga y guardado, y que la ventana sigue funcionando sin servicio del modelo. Genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual.
+- `TestVentanaTraductor` comprueba los paneles, traducción, rechazo, invalidación de resultados, correspondencia entre líneas, globos, presentación de errores, carga y guardado, la numeración y el color del código, y que la ventana sigue funcionando sin servicio del modelo. Genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual.
 - `TestPanelAsistente` comprueba el panel del asistente contra un servicio falso en `127.0.0.1`, sin ningún modelo: la consulta enviada, la respuesta que llega por partes, la cancelación, el razonamiento opcional, la línea seleccionada y cada fallo del servicio.
 - `TestOpcionesVentana` comprueba las opciones de inicio, la ayuda y dónde se busca la documentación.
 
