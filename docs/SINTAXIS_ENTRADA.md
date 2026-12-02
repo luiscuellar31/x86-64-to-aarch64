@@ -95,4 +95,4 @@ La normalización conserva las comas vacías o sobrantes para que el parser las 
 
 Se rechazan con `E014`: `push rsp`, `pop rsp`, `mov rsp, imm`, cargar memoria directamente a `rsp`, almacenar `rsp` directamente en memoria y usarlo como fuente de aritmética, lógica o comparación. Las operaciones lógicas tampoco admiten `rsp` como destino.
 
-Estos controles verifican la forma de los operandos. Todavía no comprueban la codificación de todos los inmediatos y desplazamientos, la alineación y balance del stack de un programa completo ni las dependencias de flags entre instrucciones.
+Estos controles verifican la forma de los operandos. Todavía no comprueban la codificación de todos los inmediatos y desplazamientos, ni la alineación y balance del stack de un programa completo.

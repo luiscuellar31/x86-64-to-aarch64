@@ -2,7 +2,7 @@
 
 Este documento define la estrategia para manejar las diferencias entre el registro de banderas de **x86-64 (RFLAGS)** y las banderas de condición de **AArch64 (PSTATE: N, Z, C, V)**.
 
-**Limitación actual:** el validador todavía no exige que cada salto condicional consuma flags de un `cmp` válido en todos los caminos ni rechaza su uso después de aritmética o lógica. La tabla de correspondencias describe las condiciones de `cmp`; su emisión aislada no garantiza la equivalencia de un programa completo.
+**Garantía:** un salto condicional sólo se acepta si, por todos los caminos que llegan a él, las flags que consulta provienen de un `cmp`. El control se describe en la sección 4.
 
 ---
 
@@ -15,7 +15,7 @@ Este documento define la estrategia para manejar las diferencias entre el regist
 
 ## 2. Emisión de aritmética y lógica sin actualización de flags
 
-- Las reglas de aritmética y lógica emiten instrucciones AArch64 que no actualizan `NZCV`. Para conservar el comportamiento del programa, las banderas producidas por esas operaciones en x86-64 no deben determinar saltos posteriores. El validador todavía no comprueba esta restricción.
+- Las reglas de aritmética y lógica emiten instrucciones AArch64 que no actualizan `NZCV`. Para conservar el comportamiento del programa, las banderas producidas por esas operaciones en x86-64 no deben determinar saltos posteriores. El validador lo comprueba y rechaza el programa que no lo cumple.
 - **Aritmética básica (`add`, `sub`):**
   - Se traducen a sus versiones directas en AArch64:
     - `add rax, 5`  ⟶  `add x0, x0, #5`
@@ -64,3 +64,41 @@ Las condiciones con signo se mapean de forma unívoca y determinista entre ambas
   - En x86-64, la resta activa `CF = 1` si hubo un préstamo (*borrow*).
   - En AArch64, la resta define el flag `C` como *not borrow* (`C = 1` si NO hubo préstamo, `C = 0` si hubo préstamo).
 - El traductor implementa saltos de igualdad y orden con signo (`signed`), donde la relación entre `N` (o `SF`) y `V` (o `OF`) permite usar las condiciones de la tabla anterior. Los saltos de orden sin signo (`ja`, `jb`, etc.) quedan fuera del subconjunto soportado; su traducción requeriría considerar la diferencia en la interpretación del acarreo.
+
+---
+
+## 4. Control de dependencias de flags
+
+El validador sigue todos los caminos de ejecución del programa y registra, para cada instrucción, de dónde vienen las flags al llegar a ella.
+
+### 4.1. Efecto de cada instrucción
+
+| Instrucción x86-64 | Flags al salir | Motivo |
+| :--- | :--- | :--- |
+| `cmp` | Provienen de un `cmp` | Su traducción actualiza `NZCV` con la misma resta. |
+| `add`, `sub`, `and`, `or`, `xor` | No provienen de un `cmp` | x86-64 las modifica; la instrucción AArch64 emitida no. |
+| `call` | No provienen de un `cmp` | La subrutina puede dejarlas en cualquier estado. |
+| `mov`, `push`, `pop`, `jmp` y los saltos condicionales | Las mismas que al entrar | No las modifican en ninguna de las dos arquitecturas. |
+
+Al empezar el programa y al entrar en una subrutina las flags no provienen de un `cmp`: no se sabe quién las dejó.
+
+### 4.2. Regla
+
+Cuando dos caminos se unen en una etiqueta, basta que uno llegue sin flags de `cmp` para que la etiqueta quede sin esa garantía. Un salto condicional (`je`, `jne`, `jl`, `jle`, `jg`, `jge`) al que se llega sin la garantía se rechaza con `E050`. `jmp` no consulta flags y no tiene restricción.
+
+```asm
+; Aceptado: las flags del salto vienen del cmp
+bucle:
+    sub rcx, 1
+    cmp rcx, 0
+    jne bucle
+
+; Rechazado con E050: el salto consultaría las flags de sub
+bucle:
+    sub rcx, 1
+    jne bucle
+```
+
+El segundo programa es válido en x86-64, donde `sub` actualiza `ZF`. Traducido sin el control, `b.ne` leería flags que `sub` de AArch64 no tocó.
+
+El control es conservador: rechaza también el salto que sigue a un `call`, aunque la subrutina termine con un `cmp`.

@@ -32,6 +32,7 @@ namespace CodigosDiagnostico {
     inline const std::string kEtiquetaNoDefinida = "E040";
     inline const std::string kEtiquetaDuplicada = "E041";
     inline const std::string kEtiquetaReservada = "E042";
+    inline const std::string kFlagsSinCmp = "E050";
 }
 
 /**

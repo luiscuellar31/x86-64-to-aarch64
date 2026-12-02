@@ -532,6 +532,65 @@ void probarEtiquetasConNombreDeRegistroAArch64() {
     }
 }
 
+static void comprobarSaltoSinCmp(const std::string& codigo, int lineaEsperada) {
+    ResultadoTraduccion resultado = Traductor::traducir(codigo);
+    assert(!resultado.esExitoso());
+    assert(resultado.diagnosticos.size() == 1);
+    assert(resultado.diagnosticos[0].codigo == CodigosDiagnostico::kFlagsSinCmp);
+    assert(resultado.diagnosticos[0].numeroLinea == lineaEsperada);
+    assert(resultado.codigoGenerado.empty());
+    assert(resultado.irDestino.empty());
+}
+
+void probarSaltosQueConsultanUnCmp() {
+    std::cout << "[Test] Probando saltos condicionales cuyas flags vienen de un cmp...\n";
+
+    const std::vector<std::string> validos = {
+        // mov, push y pop no modifican las flags en ninguna de las dos arquitecturas.
+        "cmp rax, 0\nmov rbx, 1\npush rbx\npop rbx\nje fin\nfin: ret\n",
+        // Varios saltos seguidos consultan el mismo cmp.
+        "cmp rax, rbx\nje fin\njl fin\njg fin\nfin: ret\n",
+        // El salto hacia atras del bucle llega a un cmp antes de volver a saltar.
+        "mov rcx, 4\nbucle: add rax, 1\nsub rcx, 1\ncmp rcx, 0\njne bucle\nret\n",
+        // Dos caminos se unen en una etiqueta y ambos traen flags de un cmp.
+        "cmp rax, 0\nje otro\ncmp rbx, 0\notro: jl fin\nfin: ret\n",
+        // La aritmetica previa no importa si hay un cmp despues.
+        "add rax, 1\ncmp rax, 5\njge fin\nfin: ret\n"
+    };
+    for (const auto& codigo : validos) {
+        ResultadoTraduccion resultado = Traductor::traducir(codigo);
+        assert(resultado.esExitoso());
+    }
+}
+
+void probarSaltosSinCmp() {
+    std::cout << "[Test] Probando rechazo de saltos que no consultan un cmp (E050)...\n";
+
+    // Cada operacion que modifica las flags en x86-64 pero no en la salida AArch64.
+    for (const auto& operacion : {"add rax, 1", "sub rax, 1", "and rax, 1", "or rax, 1", "xor rax, rax"}) {
+        comprobarSaltoSinCmp(std::string(operacion) + "\nje fin\nfin: ret\n", 2);
+    }
+    for (const auto& salto : {"je", "jne", "jl", "jle", "jg", "jge"}) {
+        comprobarSaltoSinCmp("sub rcx, 1\n" + std::string(salto) + " fin\nfin: ret\n", 2);
+    }
+
+    // Ninguna instruccion establece las flags antes del salto.
+    comprobarSaltoSinCmp("je fin\nfin: ret\n", 1);
+    // La aritmetica entre el cmp y el salto reemplaza las flags en x86-64.
+    comprobarSaltoSinCmp("cmp rax, 0\nadd rax, 1\nje fin\nfin: ret\n", 3);
+    // La subrutina puede dejar las flags en cualquier estado.
+    comprobarSaltoSinCmp("cmp rax, 0\ncall f\nje fin\nfin: ret\nf: ret\n", 3);
+    // Una subrutina no puede depender de las flags de quien la llama.
+    comprobarSaltoSinCmp("cmp rax, 0\ncall f\nret\nf: je fin\nfin: ret\n", 4);
+    // Basta un camino sin cmp: el que entra por 'otro' llega con las flags de add.
+    comprobarSaltoSinCmp("cmp rax, 0\njmp comun\notro: add rax, 1\ncomun: je fin\nfin: ret\n", 4);
+    // El bucle tipico de x86-64 que decide con las flags de sub.
+    comprobarSaltoSinCmp("mov rcx, 3\nbucle:\nsub rcx, 1\njne bucle\nret\n", 4);
+
+    // jmp no consulta flags: sigue siendo valido despues de aritmetica.
+    assert(Traductor::traducir("sub rax, 1\njmp fin\nfin: ret\n").esExitoso());
+}
+
 int main() {
     std::cout << "=== Pruebas del Validador Semantico ===\n";
     probarCasosValidos();
@@ -551,6 +610,8 @@ int main() {
     probarEtiquetasUnicasYOrdenDeDiagnosticos();
     probarSubregistrosEnLasFormasSoportadas();
     probarEtiquetasConNombreDeRegistroAArch64();
+    probarSaltosQueConsultanUnCmp();
+    probarSaltosSinCmp();
     probarOperandosQueNoSonDatos();
     probarExcesoDeOperandosEnMov();
     probarBaseDeMemoriaQueNoEsRegistro();

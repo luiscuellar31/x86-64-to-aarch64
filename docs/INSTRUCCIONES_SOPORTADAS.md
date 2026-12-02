@@ -2,7 +2,7 @@
 
 Este documento define la matriz técnica de correspondencia entre el subconjunto de x86-64 y AArch64.
 
-El estado «Soportado» registra formas reconocidas y reglas de emisión implementadas. Todavía no garantiza equivalencia funcional para todos sus operandos o programas: faltan controles de codificación, flags y stack. Las llamadas internas preservan el enlace de retorno bajo las restricciones descritas en [ALCANCE_ABI.md](ALCANCE_ABI.md).
+El estado «Soportado» registra formas reconocidas y reglas de emisión implementadas. Todavía no garantiza equivalencia funcional para todos sus operandos o programas: faltan controles de codificación y stack. Las dependencias de flags sí se controlan: un salto condicional que no consulte un `cmp` se rechaza con `E050`, según la [política de flags](POLITICA_FLAGS.md#4-control-de-dependencias-de-flags). Las llamadas internas preservan el enlace de retorno bajo las restricciones descritas en [ALCANCE_ABI.md](ALCANCE_ABI.md).
 
 ---
 

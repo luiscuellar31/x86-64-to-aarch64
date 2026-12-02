@@ -124,6 +124,7 @@ struct Instruccion {
 
     bool tieneEtiqueta() const;
     bool esEtiquetaPura() const;
+    bool esInstruccion(CodigoOperacion codigo) const;
     bool esSalto() const;
     bool esSaltoCondicional() const;
     bool esStack() const;

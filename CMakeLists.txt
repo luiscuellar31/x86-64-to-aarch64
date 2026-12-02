@@ -28,6 +28,8 @@ add_library(traductor_nucleo STATIC
     src/ir_aarch64.cpp
     src/diagnostico.cpp
     src/resultado_traduccion.cpp
+    src/flujo_control.cpp
+    src/analisis_flags.cpp
     src/validador.cpp
     src/traductor.cpp
     src/opciones_cli.cpp

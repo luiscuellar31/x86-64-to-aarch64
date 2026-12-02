@@ -177,6 +177,10 @@ bool Instruccion::esEtiquetaPura() const {
     return codigoOperacion == CodigoOperacion::Etiqueta;
 }
 
+bool Instruccion::esInstruccion(CodigoOperacion codigo) const {
+    return codigoOperacion == codigo;
+}
+
 bool Instruccion::esSalto() const {
     return codigoOperacion == CodigoOperacion::Jmp || esSaltoCondicional();
 }

@@ -1,4 +1,5 @@
 #include "validador.hpp"
+#include "analisis_flags.hpp"
 #include "tabla_registros.hpp"
 #include <unordered_set>
 
@@ -386,6 +387,12 @@ bool Validador::validarPrograma(const std::vector<Instruccion>& instrucciones, G
         if (!etiquetaValida || !instruccionValida || !destinoDefinido) {
             todoValido = false;
         }
+    }
+
+    // Los analisis por caminos necesitan instrucciones bien formadas y destinos definidos:
+    // solo se aplican cuando el programa no tiene errores previos.
+    if (todoValido && !validarFlagsDeSaltos(instrucciones, gestor)) {
+        todoValido = false;
     }
     return todoValido;
 }

@@ -15,6 +15,7 @@
  * - Rechazar usos de rsp que las reglas de emisión actuales no representan.
  * - Comprobar que las etiquetas referenciadas existan y no se definan más de una vez.
  * - Rechazar etiquetas cuyo nombre el ensamblador AArch64 leería como un registro.
+ * - Exigir que cada salto condicional consulte flags producidas por un cmp.
  * - Reportar diagnósticos estructurados con códigos y números de línea.
  */
 namespace Validador {
