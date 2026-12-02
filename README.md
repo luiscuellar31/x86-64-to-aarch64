@@ -103,6 +103,7 @@ x86-64-to-aarch64/
 ├── src/                    # Implementación del núcleo y sus interfaces
 │   ├── main.cpp            # Punto de entrada de la herramienta de línea de comandos
 │   ├── gui/                # Ventana y punto de entrada de la interfaz gráfica opcional
+│   ├── asistente/          # Componentes del asistente didáctico que no usan red ni modelo
 │   └── ...                 # Módulos de implementación en C++17
 ├── tests/                  # Suites de pruebas unitarias y de integración (CTest)
 └── examples/               # Corpus de ejemplos en ensamblador
@@ -164,7 +165,7 @@ Este objetivo construye los ejecutables necesarios, mide los programas del corpu
 cmake --build build --target conocimiento
 ```
 
-CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo. El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y todavía no está implementado.
+CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo, y `TestAsistente`, que comprueba la división de la base en fragmentos y que cada una de las 50 preguntas de evaluación tiene respaldo en la documentación o en el traductor. El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y todavía no está implementado.
 
 ### Interfaz gráfica opcional
 

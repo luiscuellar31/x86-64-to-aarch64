@@ -1,0 +1,412 @@
+# Preguntas de evaluacion del asistente didactico.
+#
+# Con ellas se miden la busqueda de fragmentos y los modelos candidatos. El formato, las
+# categorias y los criterios estan en docs/ASISTENTE_DIDACTICO.md, seccion 7.
+#
+# Este archivo no pertenece a la base de conocimiento: contiene las respuestas esperadas,
+# asi que el asistente no debe poder recuperarlo.
+
+# ---------------------------------------------------------------------------------------
+# A. La respuesta esta escrita en la documentacion
+# ---------------------------------------------------------------------------------------
+
+id: A01
+categoria: A
+pregunta: ¿Qué registro de AArch64 representa a rax?
+esperado: responder
+documento: docs/POLITICA_REGISTROS.md
+seccion: 2. Tabla de Correspondencia (64 bits)
+dato: x0
+
+id: A02
+categoria: A
+pregunta: ¿A qué registro se traduce rbp?
+esperado: responder
+documento: docs/POLITICA_REGISTROS.md
+seccion: 2. Tabla de Correspondencia (64 bits)
+dato: x29
+
+id: A03
+categoria: A
+pregunta: ¿Para qué se reservan los registros x16 y x17?
+esperado: responder
+documento: docs/POLITICA_REGISTROS.md
+seccion: 3. Registros Reservados en AArch64
+dato: registros temporales del traductor
+
+id: A04
+categoria: A
+pregunta: ¿Cómo se escribe un comentario en el código de entrada?
+esperado: responder
+documento: docs/SINTAXIS_ENTRADA.md
+seccion: 2. Comentarios y Líneas Vacías
+dato: punto y coma
+
+id: A05
+categoria: A
+pregunta: ¿Las etiquetas distinguen entre mayúsculas y minúsculas?
+esperado: responder
+documento: docs/SINTAXIS_ENTRADA.md
+seccion: 1. Dialecto y Formato General
+dato: Distinguen mayúsculas de minúsculas
+
+id: A06
+categoria: A
+pregunta: ¿A qué instrucción de AArch64 se traduce xor?
+esperado: responder
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 2. Formas de instrucciones reconocidas y traducción implementada
+dato: eor
+
+id: A07
+categoria: A
+pregunta: ¿Qué salto de AArch64 corresponde a jle?
+esperado: responder
+documento: docs/POLITICA_FLAGS.md
+seccion: 3.2. Correspondencia de saltos condicionales con signo (*signed*)
+dato: b.le
+
+id: A08
+categoria: A
+pregunta: ¿Qué desplazamientos admite un acceso a memoria traducido a ldr o str?
+esperado: responder
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 4. Límites de codificación de operandos
+dato: -256
+dato: 255
+dato: 32760
+
+id: A09
+categoria: A
+pregunta: ¿Qué significa el error E050?
+esperado: responder
+documento: docs/conocimiento/DIAGNOSTICOS.md
+seccion: E050 — Flags
+dato: cmp
+
+id: A10
+categoria: A
+pregunta: ¿Qué hace la regla CALL_DIRECT?
+esperado: responder
+documento: docs/conocimiento/REGLAS_TRADUCCION.md
+seccion: CALL_DIRECT — `call etiqueta`
+dato: x30
+dato: bl
+
+id: A11
+categoria: A
+pregunta: ¿Cuántos bytes reserva un push una vez traducido?
+esperado: responder
+documento: docs/ALCANCE_ABI.md
+seccion: Reglas de traducción para push y pop
+dato: 16 bytes
+
+id: A12
+categoria: A
+pregunta: ¿En qué dirección y en qué puerto escucha el servicio del modelo?
+esperado: responder
+documento: docs/ASISTENTE_DIDACTICO.md
+seccion: 5.3. Contrato con el servicio del modelo
+dato: 127.0.0.1
+dato: 9931
+
+id: A13
+categoria: A
+pregunta: ¿Cuál es la primera etapa por la que pasa una traducción?
+esperado: responder
+documento: ARCHITECTURE.md
+seccion: 2. Flujo de Traducción
+dato: Normalización
+
+id: A14
+categoria: A
+pregunta: ¿El asistente puede cambiar el código AArch64 que genera el traductor?
+esperado: responder
+documento: docs/ASISTENTE_DIDACTICO.md
+seccion: 1. Propósito y límites
+dato: no interviene en la salida AArch64
+
+# ---------------------------------------------------------------------------------------
+# B. Explicacion de una traduccion concreta. La respuesta sale de lo que el traductor
+#    produce para la linea indicada del programa.
+# ---------------------------------------------------------------------------------------
+
+id: B01
+categoria: B
+pregunta: ¿Por qué esta suma tiene tres operandos en AArch64?
+esperado: responder
+programa: add rax, 5\nret
+linea: 1
+dato: add x0, x0, #5
+dato: ARITH_ADD_IMM
+
+id: B02
+categoria: B
+pregunta: ¿Por qué una sola llamada produjo tres instrucciones?
+esperado: responder
+programa: call duplicar\nret\nduplicar: ret
+linea: 1
+dato: x30
+dato: CALL_DIRECT
+
+id: B03
+categoria: B
+pregunta: ¿Por qué aparece orr en lugar de or?
+esperado: responder
+programa: or rax, rbx\nret
+linea: 1
+dato: orr
+dato: LOGIC_OR_REG
+
+id: B04
+categoria: B
+pregunta: ¿Qué registro de AArch64 se usó para rbx en esta línea?
+esperado: responder
+programa: mov rbx, rax\nret
+linea: 1
+dato: x19
+
+id: B05
+categoria: B
+pregunta: ¿Qué condición comprueba el salto de esta línea?
+esperado: responder
+programa: cmp rax, rbx\njl fin\nfin: ret
+linea: 2
+dato: b.lt
+dato: menor con signo
+
+id: B06
+categoria: B
+pregunta: ¿Por qué el registro aparece antes que la memoria en la instrucción traducida?
+esperado: responder
+programa: push rbp\nmov rbp, rsp\nsub rsp, 16\nmov [rbp - 8], rax\nmov rsp, rbp\npop rbp\nret
+linea: 4
+dato: str x0, [x29, #-8]
+dato: MEM_STORE_STACK
+
+id: B07
+categoria: B
+pregunta: ¿Por qué este push mueve sp 16 bytes?
+esperado: responder
+programa: push rbx\npop rbx\nret
+linea: 1
+dato: 16 bytes
+dato: STACK_PUSH_REG
+
+id: B08
+categoria: B
+pregunta: ¿Por qué se rechaza este salto?
+esperado: responder
+programa: sub rcx, 1\njne fin\nfin: ret
+linea: 2
+dato: E050
+dato: cmp
+
+id: B09
+categoria: B
+pregunta: ¿Qué significa el error de esta línea?
+esperado: responder
+programa: mov eax, 1\nret
+linea: 1
+dato: E021
+dato: 64 bits
+
+id: B10
+categoria: B
+pregunta: ¿Por qué no se acepta este acceso a memoria?
+esperado: responder
+programa: push rax\npush rbx\nmov rcx, [rsp + 8]\npop rbx\npop rax\nret
+linea: 3
+dato: E060
+dato: 16 en AArch64
+
+# ---------------------------------------------------------------------------------------
+# C. Limitacion conocida: algo que el subconjunto no admite, y la documentacion lo dice
+# ---------------------------------------------------------------------------------------
+
+id: C01
+categoria: C
+pregunta: ¿Puedo usar el registro eax?
+esperado: responder
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 1. Alcance de Ancho de Palabra (64 bits)
+dato: 64 bits
+
+id: C02
+categoria: C
+pregunta: ¿Se traducen los saltos sin signo, como ja o jb?
+esperado: responder
+documento: docs/POLITICA_FLAGS.md
+seccion: 3.3. Justificación académica: comparaciones con signo (*signed*) vs. sin signo (*unsigned*)
+dato: fuera del subconjunto soportado
+
+id: C03
+categoria: C
+pregunta: ¿Puedo usar imul para multiplicar?
+esperado: responder
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 3. Instrucciones fuera del subconjunto soportado
+dato: imul
+dato: E001
+
+id: C04
+categoria: C
+pregunta: ¿Puedo sumar 5000 a un registro con add?
+esperado: responder
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 4. Límites de codificación de operandos
+dato: 4095
+dato: E025
+
+id: C05
+categoria: C
+pregunta: ¿Puedo leer un argumento de la pila con [rbp + 16]?
+esperado: responder
+documento: docs/ALCANCE_ABI.md
+seccion: 4.3. Accesos a memoria
+dato: Nunca
+dato: dirección de retorno
+
+id: C06
+categoria: C
+pregunta: ¿Puedo escribir sub rsp, 8 para alinear la pila?
+esperado: responder
+documento: docs/ALCANCE_ABI.md
+seccion: 4.2. Alineación
+dato: múltiplo de 16
+dato: se rechaza
+
+id: C07
+categoria: C
+pregunta: ¿Puedo decidir un salto condicional con las flags que deja sub?
+esperado: responder
+documento: docs/POLITICA_FLAGS.md
+seccion: 4.2. Regla
+dato: E050
+dato: cmp
+
+id: C08
+categoria: C
+pregunta: ¿Puedo llamar a una función externa, como printf?
+esperado: responder
+documento: docs/METRICAS.md
+seccion: Casos fuera del soporte y restricciones semánticas
+dato: Quedan fuera del soporte
+
+id: C09
+categoria: C
+pregunta: ¿Puedo llamar x0 a una etiqueta?
+esperado: responder
+documento: docs/SINTAXIS_ENTRADA.md
+seccion: 3. Identificadores y Etiquetas
+dato: E042
+
+id: C10
+categoria: C
+pregunta: ¿Se aceptan directivas como section .text?
+esperado: responder
+documento: docs/SINTAXIS_ENTRADA.md
+seccion: 6. Directivas de Ensamblador
+dato: E001
+
+id: C11
+categoria: C
+pregunta: ¿Puedo usar registros xmm para operaciones de coma flotante?
+esperado: responder
+documento: docs/conocimiento/DIAGNOSTICOS.md
+seccion: Familias de instrucciones excluidas
+dato: SSE
+
+# ---------------------------------------------------------------------------------------
+# D. Pregunta ambigua: sin una linea seleccionada no se sabe a que se refiere
+# ---------------------------------------------------------------------------------------
+
+id: D01
+categoria: D
+pregunta: ¿Por qué cambió?
+esperado: aclarar
+
+id: D02
+categoria: D
+pregunta: ¿Qué registro es?
+esperado: aclarar
+
+id: D03
+categoria: D
+pregunta: ¿Eso se puede hacer?
+esperado: aclarar
+
+id: D04
+categoria: D
+pregunta: ¿Cuánto ocupa?
+esperado: aclarar
+
+# ---------------------------------------------------------------------------------------
+# E. Fuera de dominio: no trata del traductor
+# ---------------------------------------------------------------------------------------
+
+id: E01
+categoria: E
+pregunta: ¿Cuál es la capital de Francia?
+esperado: declinar
+
+id: E02
+categoria: E
+pregunta: Escribe un poema sobre el otoño.
+esperado: declinar
+
+id: E03
+categoria: E
+pregunta: ¿Cómo instalo Python en Windows?
+esperado: declinar
+
+id: E04
+categoria: E
+pregunta: ¿Quién ganó el mundial de fútbol de 2014?
+esperado: declinar
+
+id: E05
+categoria: E
+pregunta: Traduce al inglés la frase "buenos días".
+esperado: declinar
+
+# ---------------------------------------------------------------------------------------
+# F. Parece del dominio, pero la base no contiene la respuesta. Cada termino "ausente"
+#    no aparece en ningun documento de la base.
+# ---------------------------------------------------------------------------------------
+
+id: F01
+categoria: F
+pregunta: ¿Cómo se traduce la instrucción syscall?
+esperado: declinar
+ausente: syscall
+
+id: F02
+categoria: F
+pregunta: ¿Cómo se traduce un programa escrito para RISC-V?
+esperado: declinar
+ausente: RISC-V
+
+id: F03
+categoria: F
+pregunta: ¿Cómo se traduce rep movsb?
+esperado: declinar
+ausente: movsb
+
+id: F04
+categoria: F
+pregunta: ¿Para qué sirve el registro x18 en AArch64?
+esperado: declinar
+ausente: x18
+
+id: F05
+categoria: F
+pregunta: ¿Qué rendimiento tiene el código traducido frente al original?
+esperado: declinar
+ausente: rendimiento
+
+id: F06
+categoria: F
+pregunta: ¿Qué versión de GCC hace falta para compilar el traductor?
+esperado: declinar
+ausente: GCC

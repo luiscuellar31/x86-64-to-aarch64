@@ -109,8 +109,10 @@ target_compile_definitions(test_cli PRIVATE
     DIRECTORIO_EJEMPLOS_INVALIDOS="${CMAKE_CURRENT_SOURCE_DIR}/examples/invalidos"
 )
 
-# Comprueba la division de la base de conocimiento del asistente en fragmentos.
+# Comprueba la base de conocimiento y las preguntas de evaluacion del asistente.
 agregar_prueba(test_asistente TestAsistente)
+target_sources(test_asistente PRIVATE tests/asistente/preguntas_evaluacion.cpp)
+target_include_directories(test_asistente PRIVATE tests/asistente)
 target_link_libraries(test_asistente PRIVATE asistente)
 target_compile_definitions(test_asistente PRIVATE
     RAIZ_PROYECTO="${CMAKE_CURRENT_SOURCE_DIR}"

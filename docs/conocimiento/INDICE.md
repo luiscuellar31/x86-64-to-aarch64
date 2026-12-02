@@ -49,4 +49,5 @@ El generador documenta una regla por cada forma de instrucción de su lista de e
 
 - **`README.md`.** Resume lo que ya dicen los documentos anteriores y añade instrucciones de compilación, que no son materia del asistente.
 - **Preguntas frecuentes.** No hay un documento de ese tipo: repetiría con otras palabras lo que ya está escrito, y habría que mantener las dos versiones de acuerdo.
+- **Las preguntas de evaluación.** `tests/asistente/preguntas_evaluacion.txt` contiene las respuestas esperadas; el asistente no debe poder recuperarlas.
 - **Manuales externos de x86-64 o AArch64.** El asistente explica las decisiones de este traductor, no las arquitecturas en general.

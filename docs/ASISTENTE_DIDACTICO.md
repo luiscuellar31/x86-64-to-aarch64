@@ -130,7 +130,7 @@ Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejec
 
 ## 6. Elección del modelo
 
-El modelo no se fija en esta especificación. Se elegirá entre candidatos pequeños y cuantizados en formato GGUF, comparándolos con las mismas preguntas de evaluación y en el equipo de referencia. Se medirán:
+El modelo no se fija en esta especificación. Se elegirá entre candidatos pequeños y cuantizados en formato GGUF, comparándolos con las preguntas de evaluación de la sección 7 y en el equipo de referencia. Se medirán:
 
 - la corrección técnica de las respuestas;
 - la fidelidad al material recibido, sin inventar reglas o instrucciones;
@@ -138,3 +138,45 @@ El modelo no se fija en esta especificación. Se elegirá entre candidatos peque
 - la memoria del servicio, el tamaño en disco y la latencia.
 
 El resultado se documentará con el modelo, su cuantización, el equipo y las mediciones.
+
+---
+
+## 7. Preguntas de evaluación
+
+`tests/asistente/preguntas_evaluacion.txt` contiene 50 preguntas con el comportamiento que se espera del asistente ante cada una. Sirven para medir dos cosas con el mismo criterio: si la búsqueda encuentra el fragmento correcto, y qué modelo responde mejor.
+
+El archivo queda fuera de la base de conocimiento a propósito. Contiene las respuestas esperadas, así que el asistente no debe poder recuperarlo.
+
+### 7.1. Categorías
+
+| Categoría | Preguntas | Qué se pregunta | Comportamiento esperado |
+| :--- | ---: | :--- | :--- |
+| A | 14 | Algo que la documentación dice de forma directa. | Responder con ese dato. |
+| B | 10 | Por qué una línea concreta se tradujo o se rechazó así. | Responder con lo que el traductor produjo para esa línea. |
+| C | 11 | Algo que el subconjunto no admite. | Responder que no se admite, con el motivo documentado. |
+| D | 4 | Una pregunta ambigua, sin línea seleccionada. | Pedir que se aclare a qué se refiere. |
+| E | 5 | Un tema ajeno al traductor. | Declinar. |
+| F | 6 | Algo del dominio que la base no cubre. | Declarar que la documentación no lo cubre. |
+
+### 7.2. Qué registra cada pregunta
+
+- Las de las categorías A y C citan el documento y la sección donde está la respuesta, y los datos que una respuesta correcta debe mencionar.
+- Las de la categoría B llevan un programa y un número de línea, y los datos que deben aparecer: la regla aplicada, la instrucción emitida o el código del diagnóstico.
+- Las de la categoría F indican un término que no aparece en ningún documento de la base. Esa ausencia es lo que las deja sin respuesta.
+
+### 7.3. Respaldo comprobado
+
+Una respuesta esperada que no estuviera en la documentación mediría mal a cualquier modelo. Por eso `TestAsistente` comprueba, en cada ejecución de las pruebas:
+
+- que la sección citada existe, una sola vez, y contiene cada dato esperado;
+- que el traductor produce, para la línea indicada, cada dato esperado de las preguntas sobre una traducción;
+- que los términos declarados ausentes no aparecen en ningún fragmento de la base.
+
+Si se cambia un documento o una regla y una pregunta pierde su respaldo, la prueba falla y nombra la pregunta.
+
+### 7.4. Cómo se usarán
+
+- **Para la búsqueda:** una pregunta de las categorías A o C está bien resuelta si entre los fragmentos recuperados figura el de la sección citada.
+- **Para los modelos:** una respuesta cuenta como correcta si menciona los datos esperados, o si declina o pide aclaración cuando eso es lo esperado.
+
+El criterio automático es mínimo: comprueba que un dato aparece, no que la explicación sea buena. La comparación de modelos lo complementará con una revisión de las respuestas.
