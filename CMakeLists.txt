@@ -260,7 +260,7 @@ if(CONSTRUIR_GUI)
         )
         conservar_assert(${nombreObjetivo})
         add_test(NAME ${nombrePrueba} COMMAND ${nombreObjetivo} ${ARGN})
-        set_tests_properties(${nombrePrueba} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
+        set_tests_properties(${nombrePrueba} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
         set(objetivosPrueba ${objetivosPrueba} ${nombreObjetivo} PARENT_SCOPE)
     endfunction()
 

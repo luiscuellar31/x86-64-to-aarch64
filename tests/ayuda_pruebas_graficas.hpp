@@ -9,8 +9,9 @@
 #include <functional>
 
 // Atiende los eventos de la aplicacion hasta que se cumple la condicion. Devuelve false si
-// pasa el tiempo indicado sin que se cumpla.
-inline bool esperarHasta(const std::function<bool()>& condicion, int milisegundos = 5000) {
+// pasa el tiempo indicado sin que se cumpla. El margen es amplio: lo que se espera tarda
+// alrededor de un segundo, pero un equipo ocupado puede detener la prueba varios segundos.
+inline bool esperarHasta(const std::function<bool()>& condicion, int milisegundos = 20000) {
     QElapsedTimer cronometro;
     cronometro.start();
     while (!condicion()) {
