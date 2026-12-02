@@ -93,6 +93,24 @@ void probarRechazoDeOperandosNoCodificables() {
     }
 }
 
+void probarInmediatosQueNoExistenEnX86() {
+    std::cout << "[Test] Probando rechazo de inmediatos de mas de 32 bits fuera de mov (E024)...\n";
+
+    for (const auto& texto : {"add rax, 2147483648", "sub rax, -2147483649", "cmp rax, 0x100000000",
+                              "and rax, 0x5555555555555555", "or rax, 0xff00000000", "xor rax, 0x80000000"}) {
+        GestorDiagnosticos gestor;
+        assert(!Validador::validarInstruccion(AnalizadorSintactico::analizarTexto(texto, 2), gestor));
+        assert(gestor.obtenerTodos()[0].codigo == CodigosDiagnostico::kInmediatoInvalido);
+        assert(gestor.obtenerTodos()[0].numeroLinea == 2);
+    }
+
+    // mov si admite 64 bits, y los extremos de 32 bits con signo existen en las demas.
+    for (const auto& texto : {"mov rax, 0x5555555555555555", "and rax, -2147483648", "and rax, 2147483647"}) {
+        GestorDiagnosticos gestor;
+        assert(Validador::validarInstruccion(AnalizadorSintactico::analizarTexto(texto, 2), gestor));
+    }
+}
+
 void probarAceptacionEnLosLimites() {
     std::cout << "[Test] Probando la emision de operandos en el limite de lo codificable...\n";
 
@@ -108,7 +126,7 @@ void probarAceptacionEnLosLimites() {
         "add rax, 4095\n"
         "sub rax, 4096\n"
         "cmp rax, -4095\n"
-        "and rax, 0x5555555555555555\n"
+        "and rax, 0x7fffffff\n"
         "or rax, -2\n"
         "mov rbx, 0xFFFF0000\n"
         "mov rcx, -65536\n"
@@ -118,7 +136,7 @@ void probarAceptacionEnLosLimites() {
         "    add x0, x0, #4095\n"
         "    sub x0, x0, #4096\n"
         "    cmp x0, #-4095\n"
-        "    and x0, x0, #0x5555555555555555\n"
+        "    and x0, x0, #0x7fffffff\n"
         "    orr x0, x0, #-2\n"
         "    mov x19, #0xffff0000\n"
         "    mov x4, #-65536\n"
@@ -132,6 +150,7 @@ int main() {
     probarInmediatosDeMovimiento();
     probarDesplazamientosDeMemoria();
     probarRechazoDeOperandosNoCodificables();
+    probarInmediatosQueNoExistenEnX86();
     probarAceptacionEnLosLimites();
     std::cout << "Todas las pruebas de codificacion pasaron con exito.\n";
     return 0;

@@ -49,7 +49,7 @@ bucle: add rax, 1
 
 - **Enteros decimales:** Con o sin signo explícito (`10`, `-5`, `0`, `+42`).
 - **Enteros hexadecimales:** Prefijo `0x` o `0X` seguido de dígitos hexadecimales (`0x1F`, `0x20`).
-- Tamaño admitido inicialmente: valores enteros con signo que caben en 64 bits (`int64_t`).
+- Tamaño admitido: en `mov`, valores enteros con signo que caben en 64 bits (`int64_t`). En `add`, `sub`, `and`, `or`, `xor` y `cmp`, valores que caben en 32 bits con signo, que es lo que x86-64 puede codificar en esas instrucciones; fuera de ese rango se rechaza con `E024`.
 - El signo debe estar unido al literal. Los decimales con ceros iniciales siguen siendo decimales (`010` representa 10 en el AST); no se interpreta notación octal.
 - La salida AArch64 se escribe a partir del valor, no del texto original: `010` se emite como `#10` y `+5` como `#5`. Un literal hexadecimal se emite en hexadecimal (`0X1F` como `#0x1f`).
 - Los literales incompletos o fuera de rango se rechazan; nunca se sustituyen por cero.

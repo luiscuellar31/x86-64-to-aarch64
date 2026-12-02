@@ -4,6 +4,7 @@
 #include "codificacion_aarch64.hpp"
 #include "tabla_registros.hpp"
 #include <algorithm>
+#include <cstdint>
 #include <unordered_set>
 
 static bool validarRegistro64(const std::string& nombreRegistro, const std::string& descripcionRegistro,
@@ -229,10 +230,19 @@ static bool esOperacionLogica(const Instruccion& instruccion) {
            instruccion.codigoOperacion == CodigoOperacion::Xor;
 }
 
-// Comprueba que el inmediato fuente quepa en la instruccion AArch64 de la operacion.
+// Comprueba que el inmediato fuente exista en x86-64 y quepa en la instruccion AArch64 de la operacion.
 static bool validarInmediatoBinario(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     const Operando& fuente = instruccion.operando(1);
     std::string mnemonico = codigoOperacionATexto(instruccion.codigoOperacion);
+
+    // En x86-64 solo mov admite un inmediato de 64 bits; el resto lo codifica en 32 bits con signo.
+    bool cabeEn32BitsConSigno = fuente.valorNumerico >= INT32_MIN && fuente.valorNumerico <= INT32_MAX;
+    if (!cabeEn32BitsConSigno) {
+        gestor.agregarError(CodigosDiagnostico::kInmediatoInvalido, instruccion.numeroLinea,
+                            "el inmediato " + fuente.valor + " no existe en '" + mnemonico +
+                            "' de x86-64: fuera de mov, los inmediatos son de 32 bits con signo");
+        return false;
+    }
 
     if (esOperacionLogica(instruccion)) {
         if (!esInmediatoLogico(fuente.valorNumerico)) {
