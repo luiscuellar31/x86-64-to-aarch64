@@ -37,6 +37,7 @@ A medida que el proyecto avance, los archivos se organizan de la siguiente maner
 - `src/gui/`: Ventana de doble panel y punto de entrada gráfico opcional.
 - `include/`: Encabezados públicos y definiciones de estructuras de datos.
 - `docs/`: Especificaciones técnicas (sintaxis permitida, tablas de registros y reglas por instrucción).
+- `docs/conocimiento/`: Base de conocimiento del asistente didáctico. Su índice enumera los documentos; los de reglas, diagnósticos y ejemplos se generan desde el núcleo.
 - `examples/`: Archivos `.s` o `.asm` de prueba, divididos en casos válidos e inválidos.
 - `tests/`: Pruebas automatizadas para validar el comportamiento del pipeline.
 

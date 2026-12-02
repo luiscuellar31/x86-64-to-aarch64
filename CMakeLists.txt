@@ -211,6 +211,24 @@ if(CONSTRUIR_GUI)
     list(APPEND objetivosPrueba test_ventana_traductor)
 endif()
 
+# Documentos de la base de conocimiento que se derivan del nucleo. El objetivo "conocimiento"
+# los regenera en docs/conocimiento; la prueba comprueba que los guardados siguen al dia.
+add_executable(generar_conocimiento tests/generar_conocimiento.cpp)
+target_link_libraries(generar_conocimiento PRIVATE traductor_nucleo)
+
+add_custom_target(conocimiento
+    COMMAND generar_conocimiento "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/docs/conocimiento"
+    COMMENT "Regenerando docs/conocimiento desde el nucleo"
+)
+
+add_test(NAME TestBaseConocimiento COMMAND ${CMAKE_COMMAND}
+    "-DGENERADOR=$<TARGET_FILE:generar_conocimiento>"
+    "-DRAIZ_PROYECTO=${CMAKE_CURRENT_SOURCE_DIR}"
+    "-DCARPETA_PRUEBA=${CMAKE_CURRENT_BINARY_DIR}/prueba_conocimiento"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/verificar_conocimiento.cmake"
+)
+set_tests_properties(TestBaseConocimiento PROPERTIES TIMEOUT 15)
+
 add_executable(medir_corpus EXCLUDE_FROM_ALL tests/medir_corpus.cpp)
 target_link_libraries(medir_corpus PRIVATE traductor_nucleo)
 
@@ -222,7 +240,7 @@ add_custom_target(metricas
         "-DCARPETA_BUILD=${CMAKE_CURRENT_BINARY_DIR}"
         "-DCONFIGURACION=$<CONFIG>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/registrar_metricas.cmake"
-    DEPENDS medir_corpus x86_64_to_aarch64 ${objetivosPrueba}
+    DEPENDS medir_corpus x86_64_to_aarch64 generar_conocimiento ${objetivosPrueba}
     USES_TERMINAL
 )
 

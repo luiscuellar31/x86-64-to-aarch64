@@ -80,7 +80,8 @@ x86-64-to-aarch64/
 │   ├── POLITICA_FLAGS.md
 │   ├── ALCANCE_ABI.md
 │   ├── METRICAS.md
-│   └── ASISTENTE_DIDACTICO.md
+│   ├── ASISTENTE_DIDACTICO.md
+│   └── conocimiento/       # Base de conocimiento del asistente: índice y documentos generados
 ├── include/                # Encabezados públicos de la biblioteca traductor_nucleo
 │   ├── texto.hpp
 │   ├── instruccion.hpp
@@ -154,6 +155,16 @@ cmake --build build --target metricas
 ```
 
 Este objetivo construye los ejecutables necesarios, mide los programas del corpus y ejecuta las pruebas configuradas. Guarda `CORPUS.md`, `pruebas.xml` (JUnit) y `pruebas.log` dentro de `build/metricas/`. El informe del corpus cuenta instrucciones del AST y de la IR AArch64, excluyendo etiquetas, y conserva los diagnósticos con sus líneas. Si una clasificación del corpus cambia o falla una prueba, el objetivo termina con error. Consulta [METRICAS.md](docs/METRICAS.md) para las definiciones, la medición de referencia y las restricciones semánticas.
+
+### Base de conocimiento
+
+`docs/conocimiento/` reúne lo que el asistente didáctico podrá consultar. Su [índice](docs/conocimiento/INDICE.md) enumera los documentos. Tres de ellos se generan ejecutando el traductor sobre ejemplos, para que las reglas, los diagnósticos y las traducciones documentadas sean exactamente los que el núcleo produce:
+
+```bash
+cmake --build build --target conocimiento
+```
+
+CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo. El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y todavía no está implementado.
 
 ### Interfaz gráfica opcional
 

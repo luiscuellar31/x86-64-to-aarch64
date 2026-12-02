@@ -80,7 +80,7 @@ Respuesta y referencias, mostradas en la ventana
 | Componente | Dónde vive | Responsabilidad |
 | :--- | :--- | :--- |
 | Núcleo `traductor_nucleo` | Biblioteca actual, sin cambios | Traduce y entrega los mapeos y diagnósticos que sirven de contexto. No conoce al asistente. |
-| Base de conocimiento | Documentos Markdown del repositorio | Es lo único que el asistente puede citar. |
+| Base de conocimiento | Documentos Markdown del repositorio, enumerados en [conocimiento/INDICE.md](conocimiento/INDICE.md) | Es lo único que el asistente puede citar. |
 | Recuperador | Biblioteca C++ nueva, sin red ni modelo | Divide los documentos en fragmentos por encabezado y devuelve los más pertinentes para una pregunta mediante coincidencia léxica. |
 | Compositor de la consulta | Junto al recuperador | Reúne las instrucciones fijas, los fragmentos, el contexto de la línea y la pregunta en el mensaje que recibe el modelo. |
 | Servicio del modelo | `llama-server`, de llama.cpp, como proceso separado | Carga el modelo y genera la respuesta. Es la única pieza que no es código del proyecto. |
