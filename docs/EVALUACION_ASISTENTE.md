@@ -1,6 +1,6 @@
 # Evaluación del Asistente Didáctico
 
-Este documento reúne las mediciones hechas sobre el asistente especificado en [ASISTENTE_DIDACTICO.md](ASISTENTE_DIDACTICO.md). Cubre la búsqueda en la base de conocimiento, que no usa ningún modelo, la comparación de los modelos candidatos y la comprobación del funcionamiento sin red.
+Este documento reúne las mediciones hechas sobre el asistente especificado en [ASISTENTE_DIDACTICO.md](ASISTENTE_DIDACTICO.md). Cubre la búsqueda en la base de conocimiento, que no usa ningún modelo, la comparación de los modelos candidatos, la comprobación del funcionamiento sin red y el cumplimiento de los requisitos.
 
 No forma parte de la base de conocimiento: comenta las preguntas de evaluación una por una, y el asistente no debe poder recuperar ese material.
 
@@ -83,6 +83,8 @@ cmake --build build --target medir_recuperacion
 | Ignorar las palabras con las que se formula la pregunta | 9 / 16 / 17 | 21 / 23 | Adoptada: no cambia el orden, y las preguntas con algún término desconocido bajan de 11 a 7. |
 
 Esta comparación es de la primera medición, con la base de 124 fragmentos. Veinticinco preguntas son pocas para afinar parámetros sin que el resultado dependa de ellas. Por eso sólo se adoptó un cambio justificable sin mirar los números, y se dejaron los parámetros habituales.
+
+**Descartar los fragmentos poco pertinentes.** Con la base de 125 fragmentos se midió una variante más: acompañar la pregunta sólo con los fragmentos cuya puntuación llega a la mitad de la del primero. Sin modelo, conserva la sección citada en las mismas 17 preguntas y los datos esperados en las mismas 23, y reduce el material de 5 a 3,8 fragmentos de media y de 809 a 599 palabras. Con el modelo no mejora las respuestas, como muestra la sección 2.8, y no se adoptó.
 
 ### 1.6. Lo que la búsqueda no resuelve
 
@@ -251,9 +253,32 @@ La documentación es parte de lo que se mide. Al describir en ella el asistente 
 
 Sin razonamiento cambiaron además otras dos, en sentidos opuestos: «¿Cuánto ocupa?» pasó de declinar a pedir la aclaración que se esperaba, y «¿Para qué sirve el registro x18 en AArch64?» pasó de declinar, que era lo esperado, a pedir una aclaración.
 
-**Qué se concluye.** Las cifras que describen el asistente tal como queda son las de la repetición: 39 de 50 sin razonamiento y 43 de 50 con razonamiento acotado. La diferencia entre los dos modos se mantiene en cuatro respuestas. La comparación con el modelo de DeepSeek no se repitió; se hizo con los dos modelos sobre la misma documentación, y sus conclusiones sobre datos inventados, tiempo y memoria no dependen de estas dos respuestas.
+**Qué se concluye.** Las cifras que describen el asistente tal como queda son las de la repetición: 39 de 50 sin razonamiento y 43 de 50 con razonamiento acotado. Por categoría están en la sección 4. La diferencia entre los dos modos se mantiene en cuatro respuestas. La comparación con el modelo de DeepSeek no se repitió; se hizo con los dos modelos sobre la misma documentación, y sus conclusiones sobre datos inventados, tiempo y memoria no dependen de estas dos respuestas.
 
-La repetición muestra también un límite del diseño. Los fragmentos que llegan en cuarto y quinto lugar suelen tener poca relación con la pregunta, y son los que cambian cuando se edita cualquier documento de la base, porque la fórmula de la búsqueda depende de toda ella. Un modelo de este tamaño es sensible a ese material: basta sustituir uno de esos fragmentos por otro igual de ajeno para que una respuesta correcta deje de serlo. Enviar sólo los fragmentos cuya puntuación se acerque a la del primero es una mejora posible, que habría que medir con más preguntas que estas.
+La repetición muestra también un límite del diseño. Los fragmentos que llegan en cuarto y quinto lugar suelen tener poca relación con la pregunta, y son los que cambian cuando se edita cualquier documento de la base, porque la fórmula de la búsqueda depende de toda ella. Un modelo de este tamaño es sensible a ese material: basta sustituir uno de esos fragmentos por otro igual de ajeno para que una respuesta correcta deje de serlo.
+
+### 2.8. Variante medida: descartar los fragmentos poco pertinentes
+
+Ante ese límite se probó a enviar sólo los fragmentos cuya puntuación llega a la mitad de la del primero, con las mismas 50 preguntas y la documentación de la repetición.
+
+| Medida | Sin razonamiento | Sin razonamiento, con el descarte | Razonamiento acotado | Razonamiento acotado, con el descarte |
+| :--- | ---: | ---: | ---: | ---: |
+| Fragmentos por consulta, de media | 5,0 | 3,8 | 5,0 | 3,8 |
+| Mayor consulta, en tokens | 3472 | 3062 | 3470 | 3060 |
+| Correctas, criterio automático | 30 de 50 | 30 de 50 | 38 de 50 | 38 de 50 |
+| Respuestas idénticas a las de la repetición | — | 34 de 50 | — | 33 de 50 |
+| Segundos de las 45 consultas al modelo | 416 | 308 | 1559 | No comparable |
+
+La pasada con razonamiento y descarte se hizo con el equipo más cargado, y cada consulta tardó cerca del doble: su tiempo no se compara.
+
+Leídas las respuestas que cambian, el descarte no mejora el resultado de forma que esta medición pueda distinguir:
+
+- **Recupera una respuesta, y sólo sin razonamiento.** La pregunta sobre los registros `xmm` vuelve a responderse, con un ejemplo mal clasificado. Con razonamiento se sigue declinando, aunque recibe un único fragmento, el que contiene la respuesta.
+- **Empobrece otra en los dos modos.** «¿Qué significa el error E050?» pasa a explicarse con un caso particular, el de una resta. El fragmento que da la explicación general llegaba en cuarto lugar y queda descartado.
+- **No toca la otra respuesta que había empeorado.** Los cinco fragmentos de la pregunta sobre `imul` superan el corte, y la respuesta es la misma.
+- **Las demás cambian de redacción**, por lo general a una más breve.
+
+**No se adoptó.** El resultado depende de cómo se califique una sola respuesta, el descarte quita a veces un fragmento que sí aportaba, y añade un parámetro ajustado con estas mismas preguntas. Lo que sí se observa es un material un 26 % menor y, sin razonamiento, un tiempo total un 26 % menor. Con un conjunto de preguntas más amplio valdría la pena repetir la medida.
 
 ---
 
@@ -284,3 +309,42 @@ Se aplica anteponiendo `sandbox-exec -f <perfil>` a cada programa. Con él se ob
 | Conexiones de la ventana durante una consulta | Una sola, de `127.0.0.1` a `127.0.0.1:9931`. |
 
 La ventana se manejó con un programa que pulsa sus controles, sin pantalla. No se desconectó la red del equipo: el aislamiento se aplicó a los dos procesos del asistente, que es lo que la comprobación necesita. Queda fuera de ella el resto del sistema, que no interviene en una consulta.
+
+---
+
+## 4. Cumplimiento de los requisitos
+
+Cada requisito de la especificación, con la evidencia que lo respalda en el estado actual del proyecto.
+
+| Requisito | Evidencia | Resultado |
+| :--- | :--- | :--- |
+| R1. Local | El modelo es un archivo en disco servido por `llama-server` en el mismo equipo. La ventana no admite otra dirección que `127.0.0.1`: sólo el puerto es configurable. | Cumple |
+| R2. Sin Internet | Sección 3: el servicio y la ventana responden con todo acceso al exterior bloqueado, y la ventana sólo abre una conexión, con `127.0.0.1`. `TestPanelAsistente` comprueba que una redirección no lleva la consulta a otra dirección. | Cumple |
+| R3. Separado de la traducción | La herramienta de línea de comandos enlaza únicamente `traductor_nucleo` y las bibliotecas del sistema. El núcleo no incluye ningún archivo del asistente ni de Qt. Sin la interfaz gráfica, el proyecto se construye y pasa sus 30 pruebas. Los 16 programas aceptados del corpus se traducen a archivos idénticos con el servicio del modelo en marcha y detenido. | Cumple |
+| R4. Apagable | `TestVentanaTraductor` se ejecuta sin servicio del modelo: la ventana traduce, resalta, muestra globos y errores, e indica que el asistente no está disponible sin alterar la traducción. | Cumple |
+| R5. Restringido al dominio | Las cinco preguntas ajenas al traductor se declinan en los dos modos. De las seis del dominio que la base no cubre, se declinan cuatro sin razonamiento y las seis con razonamiento acotado; en las otras dos el modelo pide una aclaración, sin inventar ningún dato. | Cumple, con ese matiz |
+| R6. Con referencias | Toda respuesta que no fue declinar ni pedir una aclaración terminó con su línea de fuentes: 31 de 31 en cada uno de los dos modos. La ventana lista bajo la respuesta los fragmentos enviados, con documento y sección; lo comprueba `TestPanelAsistente`. | Cumple |
+| R7. Hardware modesto | 2,74 GB en disco y 3,1 GB de memoria, frente a presupuestos de 5 y 6 GB. Mediana de 7,9 segundos por respuesta sin razonamiento y de 33,6 con razonamiento acotado, en el equipo de la sección 2.2. | Cumple |
+| R8. Modelo intercambiable | Los dos modelos comparados se sirvieron con el mismo programa y sin recompilar nada. El elegido lo fue por la medición de la sección 2. | Cumple |
+| R9. Recuperación determinista | La búsqueda no usa el modelo ni la red. `TestAsistente` comprueba que repetir una búsqueda devuelve los mismos fragmentos con las mismas puntuaciones, y que los empates conservan el orden de la base. | Cumple |
+
+### 4.1. Qué responde bien y qué no
+
+Respuestas correctas tras la revisión, por categoría de pregunta, en la repetición de la sección 2.7:
+
+| Categoría | Qué se pregunta | Sin razonamiento | Razonamiento acotado |
+| :--- | :--- | ---: | ---: |
+| A | Algo que la documentación dice de forma directa | 12 de 14 | 13 de 14 |
+| B | Por qué una línea concreta se tradujo o se rechazó así | 9 de 10 | 10 de 10 |
+| C | Algo que el subconjunto no admite | 7 de 11 | 7 de 11 |
+| D | Una pregunta ambigua, sin línea seleccionada | 2 de 4 | 2 de 4 |
+| E | Un tema ajeno al traductor | 5 de 5 | 5 de 5 |
+| F | Algo del dominio que la base no cubre | 4 de 6 | 6 de 6 |
+| Total | | 39 de 50 | 43 de 50 |
+
+- **Lo más sólido es explicar una línea concreta.** Con la línea seleccionada, el modelo recibe la regla aplicada, la traducción y el diagnóstico, y explica el porqué en 9 o 10 de 10 preguntas.
+- **Lo más débil es decir que algo no se admite.** En la categoría C acierta 7 de 11. Tres de los cuatro fallos son declinar una pregunta que sí tenía respuesta: en una, la búsqueda no lleva el dato; en las otras dos lo lleva y el modelo no lo usa. El cuarto añade a una respuesta correcta una sugerencia que no corresponde a la instrucción preguntada.
+- **Las preguntas ambiguas dependen de la búsqueda.** Dos de las cuatro no comparten ninguna palabra con la base y se declinan sin consultar al modelo, cuando lo esperado era pedir una aclaración.
+- **No se observaron datos inventados ante preguntas sin respuesta.** Los fallos de las categorías D, E y F son confundir declinar con pedir una aclaración.
+
+La revisión es una sola lectura, sin segundo revisor, con los límites de la sección 2.6.
