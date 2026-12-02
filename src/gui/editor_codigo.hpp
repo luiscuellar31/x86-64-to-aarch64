@@ -6,6 +6,12 @@
 class QPaintEvent;
 class QSyntaxHighlighter;
 
+// Arquitectura del codigo que muestra un editor. Decide el color de sus instrucciones.
+enum class ArquitecturaDelCodigo {
+    X86,
+    AArch64
+};
+
 /**
  * @brief Editor de texto para codigo ensamblador: letra de ancho fijo, numeros de linea y color.
  *
@@ -15,7 +21,7 @@ class QSyntaxHighlighter;
  */
 class EditorDeCodigo : public QPlainTextEdit {
 public:
-    explicit EditorDeCodigo(QWidget* padre = nullptr);
+    explicit EditorDeCodigo(ArquitecturaDelCodigo arquitectura, QWidget* padre = nullptr);
 
     // Ancho de la franja de numeros, segun cuantas cifras tenga la ultima linea.
     int anchoDeLaFranjaDeNumeros() const;

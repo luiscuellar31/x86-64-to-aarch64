@@ -28,10 +28,13 @@ static ColoresDeLaInterfaz coloresDelTemaClaro() {
     colores.linea = QColor("#E2E2E2");
     colores.texto = QColor("#222222");
     colores.textoSecundario = QColor("#737373");
+    colores.relleno = QColor("#F0F0F0");
     colores.seleccion = QColor("#CFE2FF");
-    colores.correspondencia = QColor("#FFF0B3");
     colores.error = QColor("#C0392B");
-    colores.codigoInstruccion = QColor("#0B5CAD");
+    colores.x86 = QColor("#1F6FEB");
+    colores.aarch64 = QColor("#1A7F4B");
+    colores.marcaX86 = QColor("#DCEBFF");
+    colores.marcaAArch64 = QColor("#D6F0E0");
     colores.codigoComentario = QColor("#8E8E8E");
     return colores;
 }
@@ -42,10 +45,13 @@ static ColoresDeLaInterfaz coloresDelTemaOscuro() {
     colores.linea = QColor("#3A3A3A");
     colores.texto = QColor("#E6E6E6");
     colores.textoSecundario = QColor("#9A9A9A");
+    colores.relleno = QColor("#2D2D2D");
     colores.seleccion = QColor("#2F4F78");
-    colores.correspondencia = QColor("#4A4222");
     colores.error = QColor("#F0817A");
-    colores.codigoInstruccion = QColor("#7DB3F2");
+    colores.x86 = QColor("#6CA8F7");
+    colores.aarch64 = QColor("#5FC98F");
+    colores.marcaX86 = QColor("#1F3350");
+    colores.marcaAArch64 = QColor("#1D3B2B");
     colores.codigoComentario = QColor("#7C7C7C");
     return colores;
 }
@@ -55,12 +61,6 @@ ColoresDeLaInterfaz coloresDeLaInterfaz() {
         return coloresDelTemaOscuro();
     }
     return coloresDelTemaClaro();
-}
-
-// El mismo color con otra opacidad, en la forma que entiende una hoja de estilo.
-static QString conOpacidad(const QColor& color, int opacidadSobre255) {
-    return QString("rgba(%1, %2, %3, %4)")
-        .arg(color.red()).arg(color.green()).arg(color.blue()).arg(opacidadSobre255);
 }
 
 static QPalette componerPaleta(const ColoresDeLaInterfaz& colores) {
@@ -91,12 +91,18 @@ static QString componerHojaDeEstilo(const ColoresDeLaInterfaz& colores) {
         QLabel { background: transparent; border: none; }
         QLabel[tituloDeZona="true"] { font-weight: 600; }
         QLabel[secundario="true"] { color: @textoSecundario; font-size: 12px; }
+        QLabel[punto="x86"] { color: @x86; }
+        QLabel[punto="aarch64"] { color: @aarch64; }
         QLabel#detalleDeLinea { color: @textoSecundario; }
         QLabel#detalleDeLinea[tono="regla"], QLabel#detalleDeLinea[tono="error"] { color: @texto; }
 
         QFrame[divisor="true"] { background: @linea; border: none; max-height: 1px; min-height: 1px; }
 
         QPlainTextEdit { background: transparent; border: none; }
+
+        QScrollArea { background: transparent; border: none; }
+        QWidget#conversacionDelAsistente { background: transparent; }
+        QLabel#preguntaEnviada { background: @relleno; border-radius: 10px; padding: 8px 11px; }
 
         QLineEdit {
             background: @fondo;
@@ -169,8 +175,9 @@ static QString componerHojaDeEstilo(const ColoresDeLaInterfaz& colores) {
     hoja.replace("@linea", colores.linea.name());
     hoja.replace("@textoSecundario", colores.textoSecundario.name());
     hoja.replace("@texto", colores.texto.name());
-    // Relleno tenue de un boton bajo el puntero.
-    hoja.replace("@relleno", conOpacidad(colores.textoSecundario, 28));
+    hoja.replace("@relleno", colores.relleno.name());
+    hoja.replace("@x86", colores.x86.name());
+    hoja.replace("@aarch64", colores.aarch64.name());
     return hoja;
 }
 
@@ -199,6 +206,20 @@ QLabel* crearTextoSecundario(const QString& texto, QWidget* padre) {
     etiqueta->setProperty("secundario", true);
     etiqueta->setWordWrap(true);
     return etiqueta;
+}
+
+static QLabel* crearPuntoDeColor(const char* arquitectura, QWidget* padre) {
+    auto* punto = new QLabel("●", padre);
+    punto->setProperty("punto", arquitectura);
+    return punto;
+}
+
+QLabel* crearPuntoDeX86(QWidget* padre) {
+    return crearPuntoDeColor("x86", padre);
+}
+
+QLabel* crearPuntoDeAArch64(QWidget* padre) {
+    return crearPuntoDeColor("aarch64", padre);
 }
 
 QFrame* crearLineaDivisoria(QWidget* padre) {

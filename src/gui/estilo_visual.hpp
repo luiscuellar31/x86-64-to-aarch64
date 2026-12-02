@@ -13,20 +13,26 @@ class QWidget;
  * @brief Colores de la interfaz para el tema vigente, claro u oscuro.
  *
  * Es la unica definicion de los colores: de aqui salen la paleta de la aplicacion, la hoja de
- * estilo, el color del codigo y los resaltados de los editores. La interfaz es neutra: el
- * color se reserva para lo que informa de algo.
+ * estilo, el color del codigo y los resaltados de los editores. La interfaz es neutra y el
+ * color tiene un solo significado: azul es x86-64 y verde es AArch64.
  */
 struct ColoresDeLaInterfaz {
     QColor fondo;
     QColor linea;            // Lineas divisorias y bordes de botones y campos
     QColor texto;            // Tambien es el relleno del boton principal
     QColor textoSecundario;  // Estados, textos de ayuda y numeros de linea
+    QColor relleno;          // Fondo tenue: la pregunta enviada al asistente y un boton bajo el puntero
     QColor seleccion;        // Fondo del texto seleccionado
-    QColor correspondencia;  // Marca de la linea del cursor y de las lineas que le corresponden
-    QColor error;            // Lineas con diagnostico y texto de su error
+    QColor error;            // Lineas con diagnostico y codigo de su error
 
-    // Colores del codigo ensamblador. El resto del codigo usa el color del texto.
-    QColor codigoInstruccion;
+    // Un color por arquitectura: el punto junto al titulo y las instrucciones de su codigo.
+    QColor x86;
+    QColor aarch64;
+    // Fondo de la linea del cursor en el codigo x86-64, y de las lineas AArch64 que le corresponden.
+    QColor marcaX86;
+    QColor marcaAArch64;
+
+    // Los comentarios del codigo. Lo demas usa el color del texto.
     QColor codigoComentario;
 };
 
@@ -51,5 +57,8 @@ QLabel* crearTituloDeZona(const QString& titulo, QWidget* controlAsociado, QWidg
 QLabel* crearTextoSecundario(const QString& texto, QWidget* padre);
 // Linea fina horizontal que separa dos zonas.
 QFrame* crearLineaDivisoria(QWidget* padre);
+// Punto del color de una arquitectura, para acompañar al titulo de su codigo.
+QLabel* crearPuntoDeX86(QWidget* padre);
+QLabel* crearPuntoDeAArch64(QWidget* padre);
 
 #endif // ESTILO_VISUAL_HPP

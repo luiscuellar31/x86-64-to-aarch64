@@ -26,11 +26,6 @@ static const char* kTextoSinCorrespondencia =
     "Coloca el cursor en una línea x86-64 traducida para ver las líneas AArch64 que le corresponden, "
     "o en una línea marcada para ver su error.";
 
-// Marca de la linea del cursor y de las lineas que le corresponden, como un rotulador.
-static QColor colorDeCorrespondencia() {
-    return coloresDeLaInterfaz().correspondencia;
-}
-
 static QColor colorDeError() {
     QColor color = coloresDeLaInterfaz().error;
     color.setAlpha(60);
@@ -94,13 +89,20 @@ static QString componerGlobo(const MapeoTraduccion& mapeo) {
     return globo;
 }
 
-// Zona con un titulo y, debajo, el editor al que se refiere.
-static QWidget* crearZonaDeEditor(const QString& titulo, QPlainTextEdit* editor, QWidget* padre) {
+// Zona de un panel de codigo: el punto del color de su arquitectura, el titulo y el editor.
+static QWidget* crearZonaDeCodigo(QLabel* puntoDeLaArquitectura, const QString& titulo, QPlainTextEdit* editor,
+                                  QWidget* padre) {
     auto* zona = new QWidget(padre);
+    auto* encabezado = new QHBoxLayout;
+    encabezado->setSpacing(6);
+    encabezado->addWidget(puntoDeLaArquitectura);
+    encabezado->addWidget(crearTituloDeZona(titulo, editor, zona));
+    encabezado->addStretch();
+
     auto* layout = new QVBoxLayout(zona);
     layout->setContentsMargins(14, 10, 4, 6);
     layout->setSpacing(6);
-    layout->addWidget(crearTituloDeZona(titulo, editor, zona));
+    layout->addLayout(encabezado);
     layout->addWidget(editor);
     return zona;
 }
@@ -119,14 +121,14 @@ VentanaTraductor::VentanaTraductor(const std::filesystem::path& raizDelProyecto,
 }
 
 void VentanaTraductor::crearEditores() {
-    entradaX86 = new EditorDeCodigo(this);
+    entradaX86 = new EditorDeCodigo(ArquitecturaDelCodigo::X86, this);
     entradaX86->setObjectName("entradaX86");
     entradaX86->setPlaceholderText(
         "Escribe o carga código x86-64 en sintaxis Intel/NASM.\n\n"
         "Subconjunto entero de 64 bits. Un programa cuya traducción no sería equivalente "
         "por sus flags, su uso de la pila o sus inmediatos se rechaza con un diagnóstico.");
 
-    salidaAArch64 = new EditorDeCodigo(this);
+    salidaAArch64 = new EditorDeCodigo(ArquitecturaDelCodigo::AArch64, this);
     salidaAArch64->setObjectName("salidaAArch64");
     salidaAArch64->setReadOnly(true);
     salidaAArch64->setPlaceholderText("Aquí se mostrará el código traducido.");
@@ -171,8 +173,8 @@ void VentanaTraductor::organizarVentana() {
     acciones->addStretch();
 
     auto* panelesDeCodigo = new QSplitter(Qt::Horizontal, this);
-    panelesDeCodigo->addWidget(crearZonaDeEditor("&x86-64", entradaX86, this));
-    panelesDeCodigo->addWidget(crearZonaDeEditor("&AArch64", salidaAArch64, this));
+    panelesDeCodigo->addWidget(crearZonaDeCodigo(crearPuntoDeX86(this), "&x86-64", entradaX86, this));
+    panelesDeCodigo->addWidget(crearZonaDeCodigo(crearPuntoDeAArch64(this), "&AArch64", salidaAArch64, this));
     panelesDeCodigo->setStretchFactor(0, 1);
     panelesDeCodigo->setStretchFactor(1, 1);
 
@@ -292,7 +294,7 @@ void VentanaTraductor::actualizarCorrespondencia() {
             lineasConError.push_back(diagnostico.numeroLinea);
         }
         resaltarLineas(entradaX86, lineasConError, colorDeError());
-        resaltarLineas(salidaAArch64, {}, colorDeCorrespondencia());
+        resaltarLineas(salidaAArch64, {}, coloresDeLaInterfaz().marcaAArch64);
         QString errores = componerDetalleDeLosErrores(resultadoVigente, lineaX86);
         if (errores.isEmpty()) {
             mostrarDetalleDeLinea(kTextoSinCorrespondencia, "neutro");
@@ -302,8 +304,9 @@ void VentanaTraductor::actualizarCorrespondencia() {
         return;
     }
 
-    resaltarLineas(entradaX86, {lineaX86}, colorDeCorrespondencia());
-    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64, colorDeCorrespondencia());
+    // Cada lado se marca con el color de su arquitectura.
+    resaltarLineas(entradaX86, {lineaX86}, coloresDeLaInterfaz().marcaX86);
+    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64, coloresDeLaInterfaz().marcaAArch64);
 
     // Desplaza la salida hasta la primera linea resaltada; el foco sigue en la entrada.
     if (!mapeo->lineasDestinoAArch64.empty()) {

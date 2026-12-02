@@ -25,7 +25,11 @@ private:
 // Distingue en cada linea, por su forma, el comentario, la etiqueta y la instruccion.
 class ResaltadorDeEnsamblador : public QSyntaxHighlighter {
 public:
-    explicit ResaltadorDeEnsamblador(QTextDocument* documento) : QSyntaxHighlighter(documento) {}
+    ResaltadorDeEnsamblador(QTextDocument* documento, ArquitecturaDelCodigo arquitectura)
+        : QSyntaxHighlighter(documento), arquitectura(arquitectura) {}
+
+private:
+    ArquitecturaDelCodigo arquitectura;
 
 protected:
     void highlightBlock(const QString& linea) override {
@@ -53,24 +57,29 @@ protected:
                       formatoDeEtiqueta);
         }
 
-        // La instruccion es la primera palabra que sigue a la etiqueta, si la hay.
+        // La instruccion es la primera palabra que sigue a la etiqueta, si la hay. Lleva el
+        // color de su arquitectura.
         static const QRegularExpression formaDeInstruccion("[A-Za-z_.][A-Za-z0-9_.]*");
         QRegularExpressionMatch instruccion = formaDeInstruccion.match(codigo, finDeLaEtiqueta);
         if (instruccion.hasMatch()) {
+            QColor colorDeLaInstruccion = colores.x86;
+            if (arquitectura == ArquitecturaDelCodigo::AArch64) {
+                colorDeLaInstruccion = colores.aarch64;
+            }
             setFormat(static_cast<int>(instruccion.capturedStart(0)), static_cast<int>(instruccion.capturedLength(0)),
-                      colores.codigoInstruccion);
+                      colorDeLaInstruccion);
         }
     }
 };
 
-EditorDeCodigo::EditorDeCodigo(QWidget* padre) : QPlainTextEdit(padre) {
+EditorDeCodigo::EditorDeCodigo(ArquitecturaDelCodigo arquitectura, QWidget* padre) : QPlainTextEdit(padre) {
     QFont letraDeCodigo = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     letraDeCodigo.setPointSize(13);
     setFont(letraDeCodigo);
     setLineWrapMode(QPlainTextEdit::NoWrap);
 
     franjaDeNumeros = new FranjaDeNumeros(this);
-    resaltador = new ResaltadorDeEnsamblador(document());
+    resaltador = new ResaltadorDeEnsamblador(document(), arquitectura);
 
     connect(this, &QPlainTextEdit::blockCountChanged, this, &EditorDeCodigo::ajustarMargenIzquierdo);
     connect(this, &QPlainTextEdit::updateRequest, this, &EditorDeCodigo::desplazarFranja);

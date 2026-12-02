@@ -65,7 +65,7 @@ static bool sinColorPropio(const QTextBlock& linea, int posicion) {
 // El editor de codigo numera las lineas y distingue comentario, etiqueta e instruccion sin
 // modificar el texto.
 static void probarEditorDeCodigo() {
-    EditorDeCodigo editor;
+    EditorDeCodigo editor(ArquitecturaDelCodigo::X86);
     ColoresDeLaInterfaz colores = coloresDeLaInterfaz();
 
     const QString codigo = "inicio: mov rax, 42 ; valor\n    str x19, [sp, #-16]!\n; solo comentario\nfin:\n";
@@ -76,13 +76,13 @@ static void probarEditorDeCodigo() {
     // color cada uno. Operandos y numeros quedan con el color del texto.
     QTextBlock primera = editor.document()->findBlockByNumber(0);
     assert(formatoDelCodigo(primera, 0).fontWeight() == QFont::DemiBold && sinColorPropio(primera, 0));
-    assert(tieneColor(primera, 8, colores.codigoInstruccion));
+    assert(tieneColor(primera, 8, colores.x86));
     assert(sinColorPropio(primera, 12) && sinColorPropio(primera, 17));
     assert(tieneColor(primera, 20, colores.codigoComentario));
     assert(tieneColor(primera, 26, colores.codigoComentario));
 
     QTextBlock segunda = editor.document()->findBlockByNumber(1);
-    assert(tieneColor(segunda, 4, colores.codigoInstruccion));
+    assert(tieneColor(segunda, 4, colores.x86));
     assert(sinColorPropio(segunda, 9) && sinColorPropio(segunda, 18));
 
     // Una linea de comentario no tiene instruccion, y una etiqueta sola tampoco.
@@ -98,7 +98,14 @@ static void probarEditorDeCodigo() {
     QCoreApplication::sendEvent(&editor, &cambioDePaleta);
     QCoreApplication::processEvents();
     assert(editor.toPlainText() == codigo);
-    assert(tieneColor(primera, 8, colores.codigoInstruccion));
+    assert(tieneColor(primera, 8, colores.x86));
+
+    // La instruccion lleva el color de la arquitectura del editor: azul en x86-64, verde en AArch64.
+    EditorDeCodigo editorDeDestino(ArquitecturaDelCodigo::AArch64);
+    editorDeDestino.setPlainText("    str x19, [sp, #-16]!\n");
+    QCoreApplication::processEvents();
+    assert(tieneColor(editorDeDestino.document()->findBlockByNumber(0), 4, colores.aarch64));
+    assert(colores.x86 != colores.aarch64);
 
     // La franja de numeros se ensancha cuando las lineas pasan a tener tres cifras.
     int anchoConPocasLineas = editor.anchoDeLaFranjaDeNumeros();
@@ -149,6 +156,9 @@ int main(int argc, char* argv[]) {
     assert(salida->extraSelections()[0].cursor.blockNumber() == 1);
     assert(detalle->text().contains("Línea 2") && detalle->text().contains("ARITH_ADD_IMM"));
     assert(detalle->property("tono").toString() == "regla");
+    // Cada lado se marca con el color de su arquitectura.
+    assert(entrada->extraSelections()[0].format.background().color() == coloresDeLaInterfaz().marcaX86);
+    assert(salida->extraSelections()[0].format.background().color() == coloresDeLaInterfaz().marcaAArch64);
     // Mover el cursor no es una edicion: la traduccion sigue vigente.
     assert(salida->toPlainText() == codigoEsperado && guardar->isEnabled());
     // Volver a colorear el codigo tampoco lo es.
