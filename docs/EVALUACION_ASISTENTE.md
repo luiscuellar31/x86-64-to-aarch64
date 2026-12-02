@@ -17,6 +17,11 @@ La base se divide en fragmentos, uno por encabezado de cada documento. Ante una 
 
 El código está en `src/asistente/recuperador.cpp`. No usa la red ni un modelo, y la misma pregunta sobre la misma base devuelve siempre el mismo resultado: dos fragmentos con igual puntuación conservan el orden que tienen en la base.
 
+Qué se busca para cada consulta lo decide `src/asistente/compositor_consulta.cpp`, con dos reglas que se añadieron después de usar el asistente en la ventana. Las explica la sección 1.5:
+
+- **Con una línea seleccionada se busca dos veces.** Los dos primeros fragmentos salen de buscar la pregunta junto con los datos de la línea, y los otros tres de buscar la pregunta sola. Si las dos búsquedas coinciden en un fragmento, se envía una vez. Si la pregunta sola no encuentra nada, la primera búsqueda completa los cinco.
+- **Si la pregunta nombra un registro, se buscan también las palabras «registro» y «registros».** Cuenta como registro uno x86-64 del subconjunto, o un registro general o el puntero de pila de AArch64.
+
 ### 1.2. Cómo se comparan las palabras
 
 Antes de comparar, la pregunta y los fragmentos pasan por la misma transformación:
@@ -50,20 +55,22 @@ La puntuación sólo sirve para ordenar los fragmentos de una misma pregunta. No
 
 ### 1.4. Medición
 
-Medición del 2 de diciembre de 2026, sobre una base de 125 fragmentos y con las 25 preguntas de evaluación que citan la sección donde está su respuesta (categorías A y C). Se mira cada pregunta con dos criterios:
+Medición del 2 de diciembre de 2026, sobre una base de 125 fragmentos y con las 35 preguntas de evaluación que citan la sección donde está su respuesta: 25 se hacen sin línea seleccionada (categorías A y C) y 10 con ella (categoría G). Se miran los fragmentos que el asistente envía al modelo con cada pregunta, con dos criterios:
 
-- **Sección citada:** el fragmento de esa sección figura entre los recuperados.
-- **Datos esperados:** los fragmentos recuperados, juntos, contienen todos los datos que una respuesta correcta debe mencionar. Es el criterio que importa para responder, porque un mismo dato suele estar en más de un documento: una regla aparece en la matriz de instrucciones y también en el documento generado de reglas.
+- **Sección citada:** el fragmento de esa sección figura entre los enviados.
+- **Datos esperados:** los fragmentos enviados, juntos, contienen todos los datos que una respuesta correcta debe mencionar. Es el criterio que importa para responder, porque un mismo dato suele estar en más de un documento: una regla aparece en la matriz de instrucciones y también en el documento generado de reglas.
 
-| Fragmentos considerados | Sección citada | Datos esperados |
-| :--- | ---: | ---: |
-| El primero | 9 de 25 | — |
-| Los 3 primeros | 15 de 25 | 21 de 25 |
-| Los 5 primeros | 17 de 25 | 23 de 25 |
+| Fragmentos considerados | Sección citada, sin línea | Datos esperados, sin línea | Sección citada, con línea | Datos esperados, con línea |
+| :--- | ---: | ---: | ---: | ---: |
+| El primero | 10 de 25 | — | 0 de 10 | — |
+| Los 3 primeros | 14 de 25 | 20 de 25 | 3 de 10 | 7 de 10 |
+| Los 5 que se envían | 18 de 25 | 23 de 25 | 8 de 10 | 9 de 10 |
 
-Con estos resultados, cada pregunta va acompañada de **cinco fragmentos**. Juntos suman 809 palabras de media y 1556 como máximo.
+Cada pregunta va acompañada de **cinco fragmentos**. Sin línea seleccionada suman 779 palabras de media y 1556 como máximo; con ella, 675 y 1251.
 
-La documentación forma parte de lo que se mide, y ha crecido desde la primera medición. Entonces la base tenía 124 fragmentos, la sección citada figuraba entre los tres primeros en 16 preguntas y los cinco fragmentos sumaban 731 palabras de media; las demás cifras de la tabla eran las mismas.
+En las preguntas con línea la sección citada no llega nunca en primer lugar: los dos primeros fragmentos son los de la regla o el diagnóstico de la línea, y la sección que responde a la pregunta viene después.
+
+La documentación forma parte de lo que se mide, y ha crecido desde la primera medición. Entonces la base tenía 124 fragmentos y sólo se medían las 25 preguntas sin línea: la sección citada figuraba entre los tres primeros en 16 y entre los cinco en 17, y los cinco fragmentos sumaban 731 palabras de media.
 
 Para repetir la medición, con una fila por pregunta:
 
@@ -72,7 +79,7 @@ cmake --build build --target medir_recuperacion
 ./build/medir_recuperacion .
 ```
 
-`TestAsistente` fija como mínimo los dos valores de la última fila. Si un cambio en la búsqueda o en un documento hace que una pregunta deje de encontrar su respuesta, la prueba falla.
+`TestAsistente` fija como mínimo los valores de la última fila, sumadas las preguntas con línea y sin ella: 26 con la sección citada y 32 con los datos esperados, de 35. Si un cambio en la búsqueda o en un documento hace que una pregunta deje de encontrar su respuesta, la prueba falla.
 
 ### 1.5. Variantes medidas
 
@@ -86,14 +93,33 @@ Esta comparación es de la primera medición, con la base de 124 fragmentos. Vei
 
 **Descartar los fragmentos poco pertinentes.** Con la base de 125 fragmentos se midió una variante más: acompañar la pregunta sólo con los fragmentos cuya puntuación llega a la mitad de la del primero. Sin modelo, conserva la sección citada en las mismas 17 preguntas y los datos esperados en las mismas 23, y reduce el material de 5 a 3,8 fragmentos de media y de 809 a 599 palabras. Con el modelo no mejora las respuestas, como muestra la sección 2.8, y no se adoptó.
 
+**Preguntas hechas con una línea seleccionada.** Hasta aquí la búsqueda usaba un solo texto: la pregunta seguida de los datos de la línea. Al usar el asistente en la ventana, la pregunta «¿por qué usamos x0 en AArch64?», hecha sobre la línea `mov rax, 5`, recibió la regla de esa línea y cuatro ejemplos, y no la tabla de correspondencia de registros, que es donde está el motivo. Tres preguntas distintas sobre la misma línea recibían los mismos fragmentos en el mismo orden: los datos de la línea tienen unas cuarenta palabras, la pregunta cuatro o cinco, y decidían ellos solos.
+
+Para medirlo se añadieron diez preguntas de ese tipo, la categoría G: dudas que surgen al mirar una línea y cuya respuesta está en una sección de la documentación. Con ellas y con las 25 anteriores se compararon tres formas de buscar, todas con cinco fragmentos:
+
+| Variante | Sin línea: sección citada (1 / 3 / 5) | Sin línea: datos (3 / 5) | Con línea: sección citada (1 / 3 / 5) | Con línea: datos (3 / 5) | Decisión |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Una búsqueda con la pregunta y la línea juntas | 9 / 15 / 17 | 21 / 23 | 0 / 1 / 1 | 3 / 5 | Punto de partida. |
+| Dos búsquedas: dos fragmentos de la pregunta con la línea y tres de la pregunta sola | 9 / 15 / 17 | 21 / 23 | 0 / 1 / 4 | 6 / 7 | Adoptada. |
+| Además, buscar «registro» y «registros» si la pregunta nombra un registro | 10 / 14 / 18 | 20 / 23 | 0 / 3 / 8 | 7 / 9 | Adoptada. |
+
+- **Por qué dos fragmentos de la línea y no ninguno.** Una pregunta como «¿qué significa el error de esta línea?» no nombra de qué habla: sola, encuentra secciones sin relación. Los dos primeros fragmentos le dan la regla o el diagnóstico de la línea, como antes. Con un reparto de tres y dos, la sección citada llega en 6 de las 10 preguntas con línea en lugar de 8.
+- **Por qué la palabra «registro».** Quien pregunta por `x0` o por `rbx` no escribe la palabra, y es la que titula las secciones que explican los registros. Sin ella ganan los ejemplos traducidos, que repiten muchas veces cada registro. La lista de registros es la del traductor. Se excluyen los subregistros y los registros vectoriales, porque nombres como `bl` son también una instrucción de AArch64.
+- **Lo que cuesta.** En una pregunta sin línea, «¿Puedo escribir sub rsp, 8 para alinear la pila?», la sección citada baja del tercer lugar al quinto, porque `rsp` añade la palabra «registro» a una pregunta que trata de la pila. Sigue entre los cinco fragmentos enviados.
+
+Las diez preguntas nuevas las escribió quien hizo el cambio, después de ver el fallo, y las variantes se compararon con ellas. Miden que el defecto observado queda corregido; no son una prueba independiente de cómo responderá la búsqueda a dudas distintas. El efecto en las respuestas del modelo está en la sección 2.9.
+
 ### 1.6. Lo que la búsqueda no resuelve
 
-**Dos preguntas no reciben sus datos con cinco fragmentos.** Las dos fallan por la misma causa: la búsqueda compara palabras, no significados.
+**Tres preguntas no reciben sus datos con cinco fragmentos.** Las tres fallan por la misma causa: la búsqueda compara palabras, no significados.
 
 | Pregunta | Por qué no encuentra la sección |
 | :--- | :--- |
 | ¿Puedo leer un argumento de la pila con `[rbp + 16]`? | La documentación enuncia la regla como `[rbp + d]`. Nada relaciona `16` con `d`, y la sección no usa la palabra «argumento». |
 | ¿El asistente puede cambiar el código AArch64 que genera el traductor? | La documentación dice que el asistente «no interviene en la salida AArch64». Son sinónimos, no las mismas palabras. |
+| ¿Cuál es el número más grande que puedo sumar aquí?, sobre la línea `add rax, 5` | La documentación habla de «inmediatos» y de «límites de codificación», no de números grandes. |
+
+Otra pregunta con línea, «¿Esta suma cambia las flags igual que en x86-64?», no recibe la sección citada, pero sí el dato esperado desde otra sección.
 
 La primera tiene un atenuante en el uso real. Quien pregunta por una línea concreta la tiene seleccionada, y el diagnóstico que el traductor dio para esa línea (`E060`, con su explicación) llega al modelo como contexto, sin pasar por la búsqueda.
 
@@ -111,7 +137,7 @@ La primera tiene un atenuante en el uso real. Quien pregunta por una línea conc
 
 ### 1.7. Conclusión
 
-La búsqueda por palabras lleva al modelo los datos esperados en 23 de 25 preguntas, con un material de tamaño reducido y sin dependencias nuevas. Se mantiene como método de recuperación. Los dos fallos son los que una búsqueda por significado, con vectores, podría resolver. La comparación de modelos de la sección 2 muestra que no son la causa principal de las respuestas incorrectas, así que los vectores no se incorporan.
+La búsqueda por palabras lleva al modelo los datos esperados en 23 de las 25 preguntas sin línea y en 9 de las 10 con línea, con un material de tamaño reducido y sin dependencias nuevas. Se mantiene como método de recuperación. Los tres fallos son los que una búsqueda por significado, con vectores, podría resolver. La comparación de modelos de la sección 2 muestra que no son la causa principal de las respuestas incorrectas, así que los vectores no se incorporan.
 
 ---
 
@@ -253,7 +279,7 @@ La documentación es parte de lo que se mide. Al describir en ella el asistente 
 
 Sin razonamiento cambiaron además otras dos, en sentidos opuestos: «¿Cuánto ocupa?» pasó de declinar a pedir la aclaración que se esperaba, y «¿Para qué sirve el registro x18 en AArch64?» pasó de declinar, que era lo esperado, a pedir una aclaración.
 
-**Qué se concluye.** Las cifras que describen el asistente tal como queda son las de la repetición: 39 de 50 sin razonamiento y 43 de 50 con razonamiento acotado. Por categoría están en la sección 4. La diferencia entre los dos modos se mantiene en cuatro respuestas. La comparación con el modelo de DeepSeek no se repitió; se hizo con los dos modelos sobre la misma documentación, y sus conclusiones sobre datos inventados, tiempo y memoria no dependen de estas dos respuestas.
+**Qué se concluye.** Con estas 50 preguntas, las cifras que describen el asistente son las de la repetición: 39 de 50 sin razonamiento y 43 de 50 con razonamiento acotado. La sección 2.9 añade diez preguntas y un cambio en la búsqueda; el resultado por categoría con las 60 está en la sección 4. La diferencia entre los dos modos se mantiene en cuatro respuestas. La comparación con el modelo de DeepSeek no se repitió; se hizo con los dos modelos sobre la misma documentación, y sus conclusiones sobre datos inventados, tiempo y memoria no dependen de estas dos respuestas.
 
 La repetición muestra también un límite del diseño. Los fragmentos que llegan en cuarto y quinto lugar suelen tener poca relación con la pregunta, y son los que cambian cuando se edita cualquier documento de la base, porque la fórmula de la búsqueda depende de toda ella. Un modelo de este tamaño es sensible a ese material: basta sustituir uno de esos fragmentos por otro igual de ajeno para que una respuesta correcta deje de serlo.
 
@@ -279,6 +305,39 @@ Leídas las respuestas que cambian, el descarte no mejora el resultado de forma 
 - **Las demás cambian de redacción**, por lo general a una más breve.
 
 **No se adoptó.** El resultado depende de cómo se califique una sola respuesta, el descarte quita a veces un fragmento que sí aportaba, y añade un parámetro ajustado con estas mismas preguntas. Lo que sí se observa es un material un 26 % menor y, sin razonamiento, un tiempo total un 26 % menor. Con un conjunto de preguntas más amplio valdría la pena repetir la medida.
+
+### 2.9. Preguntas con una línea seleccionada: búsqueda en dos partes
+
+La sección 1.5 describe un defecto visto al usar la ventana y el cambio que lo corrige: con una línea seleccionada, buscar por separado la pregunta, y añadir la palabra «registro» cuando la pregunta nombra uno. Aquí se mide su efecto en las respuestas, con las 60 preguntas: las 50 anteriores y las diez nuevas de la categoría G, que se hacen sobre una línea y tienen su respuesta en la documentación.
+
+Se pasaron las preguntas con la búsqueda anterior y con la actual, sobre la misma documentación y el mismo día.
+
+| Medida | Sin razonamiento, búsqueda anterior | Sin razonamiento, búsqueda actual | Razonamiento acotado, búsqueda anterior | Razonamiento acotado, búsqueda actual |
+| :--- | ---: | ---: | ---: | ---: |
+| Las 10 preguntas nuevas, correctas | 4 | 8 | 4 | 8 |
+| Las 50 anteriores, criterio automático | 30 | 31 | 38 | 40 |
+| Las 50 anteriores, tras la revisión | 39 | 39 | 43 | 43 |
+| Las 60, tras la revisión | 43 | 47 | 47 | 51 |
+| Segundos por respuesta (mediana / máximo) | 7,6 / 16,5 | 7,1 / 15,0 | No se midió | 36,8 / 57,2 |
+
+En las diez preguntas nuevas el criterio automático y la revisión coinciden en las cuatro columnas.
+
+- **La referencia es limpia.** Sin razonamiento, las 50 preguntas anteriores se pasaron de nuevo con la búsqueda anterior, y las 50 respuestas salieron idénticas, palabra por palabra, a las de la sección 2.7. Con razonamiento acotado sólo se pasaron con la búsqueda anterior las diez preguntas nuevas; las cifras de las otras 50 en esa columna son las de la sección 2.7.
+- **Las 50 anteriores no cambian de resultado.** Con la búsqueda actual cambian de redacción 13 respuestas sin razonamiento y 14 con razonamiento acotado: las de las preguntas con línea y las que nombran un registro. Leídas una por una, ninguna pasa de correcta a incorrecta ni al revés. El criterio automático sube porque algunas citan ahora el identificador o el dato literal que antes omitían.
+- **Cuatro preguntas nuevas pasan a responderse, en los dos modos.** Son «¿por qué usamos x0 en AArch64?», «¿por qué rbx pasa a x19 y no a x1?», «¿puedo escribir este número en hexadecimal?» y «¿por qué tiene que haber un cmp antes de este salto?». Con la búsqueda anterior, las dos primeras se contestaban repitiendo la correspondencia sin dar el motivo, y las otras dos se declinaban. Ahora reciben la sección que las responde.
+- **Dos preguntas nuevas siguen sin responderse**, las dos a las que la búsqueda no lleva la sección (sección 1.6): si la suma cambia las flags igual que en x86-64, y cuál es el número más grande que se puede sumar.
+
+**El cambio tiene un coste en esas dos preguntas, sin razonamiento.** Con la búsqueda anterior el modelo las declinaba. Con la actual recibe material más cercano al tema, pero no el que contiene la respuesta, y contesta mal:
+
+- Afirma que la suma cambia las flags igual que en x86-64. Lee la columna «Afecta Flags x86» de la matriz de instrucciones como si describiera también la instrucción de AArch64.
+- Da como límite de la suma el de un entero de 64 bits, que es el de `mov`, en lugar de 4095.
+
+Con razonamiento acotado declina las dos, como antes. Es el mismo límite que se observó en la sección 2.7: ante fragmentos relacionados que no contienen la respuesta, un modelo de este tamaño a veces contesta en lugar de declinar.
+
+**Se adoptó.** Corrige el defecto observado, no empeora ninguna de las 50 preguntas anteriores y, sin razonamiento, no alarga la respuesta. Sus límites:
+
+- Las diez preguntas nuevas se escribieron después de ver el fallo y la búsqueda se ajustó con ellas. Ocho de diez describe ese ajuste, no lo que cabe esperar ante dudas distintas.
+- Es una pasada por configuración y una sola lectura de las respuestas, como en el resto de la sección.
 
 ---
 
@@ -323,14 +382,14 @@ Cada requisito de la especificación, con la evidencia que lo respalda en el est
 | R3. Separado de la traducción | La herramienta de línea de comandos enlaza únicamente `traductor_nucleo` y las bibliotecas del sistema. El núcleo no incluye ningún archivo del asistente ni de Qt. Sin la interfaz gráfica, el proyecto se construye y pasa sus 30 pruebas. Los 16 programas aceptados del corpus se traducen a archivos idénticos con el servicio del modelo en marcha y detenido. | Cumple |
 | R4. Apagable | `TestVentanaTraductor` se ejecuta sin servicio del modelo: la ventana traduce, resalta, muestra globos y errores, e indica que el asistente no está disponible sin alterar la traducción. | Cumple |
 | R5. Restringido al dominio | Las cinco preguntas ajenas al traductor se declinan en los dos modos. De las seis del dominio que la base no cubre, se declinan cuatro sin razonamiento y las seis con razonamiento acotado; en las otras dos el modelo pide una aclaración, sin inventar ningún dato. | Cumple, con ese matiz |
-| R6. Con referencias | Toda respuesta que no fue declinar ni pedir una aclaración terminó con su línea de fuentes: 31 de 31 en cada uno de los dos modos. La ventana lista bajo la respuesta los fragmentos enviados, con documento y sección; lo comprueba `TestPanelAsistente`. | Cumple |
-| R7. Hardware modesto | 2,74 GB en disco y 3,1 GB de memoria, frente a presupuestos de 5 y 6 GB. Mediana de 7,9 segundos por respuesta sin razonamiento y de 33,6 con razonamiento acotado, en el equipo de la sección 2.2. | Cumple |
+| R6. Con referencias | Toda respuesta que no fue declinar ni pedir una aclaración terminó con su línea de fuentes: 41 de 41 sin razonamiento y 39 de 39 con razonamiento acotado. La ventana lista bajo la respuesta los fragmentos enviados, con documento y sección; lo comprueba `TestPanelAsistente`. | Cumple |
+| R7. Hardware modesto | 2,74 GB en disco y 3,1 GB de memoria, frente a presupuestos de 5 y 6 GB. Mediana de 7,1 segundos por respuesta sin razonamiento y de 36,8 con razonamiento acotado en la última medición, en el equipo de la sección 2.2. | Cumple |
 | R8. Modelo intercambiable | Los dos modelos comparados se sirvieron con el mismo programa y sin recompilar nada. El elegido lo fue por la medición de la sección 2. | Cumple |
 | R9. Recuperación determinista | La búsqueda no usa el modelo ni la red. `TestAsistente` comprueba que repetir una búsqueda devuelve los mismos fragmentos con las mismas puntuaciones, y que los empates conservan el orden de la base. | Cumple |
 
 ### 4.1. Qué responde bien y qué no
 
-Respuestas correctas tras la revisión, por categoría de pregunta, en la repetición de la sección 2.7:
+Respuestas correctas tras la revisión, por categoría de pregunta, con la búsqueda actual y las 60 preguntas (sección 2.9):
 
 | Categoría | Qué se pregunta | Sin razonamiento | Razonamiento acotado |
 | :--- | :--- | ---: | ---: |
@@ -340,9 +399,11 @@ Respuestas correctas tras la revisión, por categoría de pregunta, en la repeti
 | D | Una pregunta ambigua, sin línea seleccionada | 2 de 4 | 2 de 4 |
 | E | Un tema ajeno al traductor | 5 de 5 | 5 de 5 |
 | F | Algo del dominio que la base no cubre | 4 de 6 | 6 de 6 |
-| Total | | 39 de 50 | 43 de 50 |
+| G | Una duda sobre una línea cuya respuesta está en la documentación | 8 de 10 | 8 de 10 |
+| Total | | 47 de 60 | 51 de 60 |
 
 - **Lo más sólido es explicar una línea concreta.** Con la línea seleccionada, el modelo recibe la regla aplicada, la traducción y el diagnóstico, y explica el porqué en 9 o 10 de 10 preguntas.
+- **Una duda sobre una línea que va más allá de su regla se responde en 8 de 10 casos.** Las dos que fallan son las que la búsqueda por palabras no resuelve. Sin razonamiento, el modelo las contesta mal en lugar de declinarlas.
 - **Lo más débil es decir que algo no se admite.** En la categoría C acierta 7 de 11. Tres de los cuatro fallos son declinar una pregunta que sí tenía respuesta: en una, la búsqueda no lleva el dato; en las otras dos lo lleva y el modelo no lo usa. El cuarto añade a una respuesta correcta una sugerencia que no corresponde a la instrucción preguntada.
 - **Las preguntas ambiguas dependen de la búsqueda.** Dos de las cuatro no comparten ninguna palabra con la base y se declinan sin consultar al modelo, cuando lo esperado era pedir una aclaración.
 - **No se observaron datos inventados ante preguntas sin respuesta.** Los fallos de las categorías D, E y F son confundir declinar con pedir una aclaración.

@@ -124,6 +124,8 @@ La ventana se dirige siempre a `127.0.0.1`: sólo el puerto es configurable, con
 - los fragmentos recuperados de la base de conocimiento;
 - las instrucciones fijas: responder sólo con el material recibido, en español, citar las secciones usadas y declarar cuando la documentación no cubre la pregunta.
 
+Los fragmentos son cinco. Con una línea seleccionada, los dos primeros se buscan con la pregunta y el contexto de la línea juntos, y los demás con la pregunta sola. El contexto de la línea tiene muchas más palabras que la pregunta: en una sola búsqueda decidiría por sí solo qué documentación la acompaña. El método y su medición están en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
+
 ### 5.6. Comportamiento ante fallos
 
 | Situación | Comportamiento |
@@ -171,7 +173,7 @@ El modelo no está fijado en el código: cambiarlo consiste en servir otro archi
 
 ## 7. Preguntas de evaluación
 
-`tests/asistente/preguntas_evaluacion.txt` contiene 50 preguntas con el comportamiento que se espera del asistente ante cada una. Sirven para medir dos cosas con el mismo criterio: si la búsqueda encuentra el fragmento correcto, y qué modelo responde mejor.
+`tests/asistente/preguntas_evaluacion.txt` contiene 60 preguntas con el comportamiento que se espera del asistente ante cada una. Sirven para medir dos cosas con el mismo criterio: si la búsqueda encuentra el fragmento correcto, y qué modelo responde mejor.
 
 El archivo queda fuera de la base de conocimiento a propósito. Contiene las respuestas esperadas, así que el asistente no debe poder recuperarlo.
 
@@ -185,12 +187,14 @@ El archivo queda fuera de la base de conocimiento a propósito. Contiene las res
 | D | 4 | Una pregunta ambigua, sin línea seleccionada. | Pedir que se aclare a qué se refiere. |
 | E | 5 | Un tema ajeno al traductor. | Declinar. |
 | F | 6 | Algo del dominio que la base no cubre. | Declarar que la documentación no lo cubre. |
+| G | 10 | Una duda que surge al mirar una línea, pero que no responde lo que el traductor produjo para ella. | Responder con lo que dice la documentación. |
 
 ### 7.2. Qué registra cada pregunta
 
 - Las de las categorías A y C citan el documento y la sección donde está la respuesta, y los datos que una respuesta correcta debe mencionar.
 - Las de la categoría B llevan un programa y un número de línea, y los datos que deben aparecer: la regla aplicada, la instrucción emitida o el código del diagnóstico.
 - Las de la categoría F indican un término que no aparece en ningún documento de la base. Esa ausencia es lo que las deja sin respuesta.
+- Las de la categoría G llevan un programa y un número de línea, como las de la B, y además citan la sección donde está la respuesta y los datos esperados, como las de la A.
 
 ### 7.3. Respaldo comprobado
 
@@ -204,7 +208,7 @@ Si se cambia un documento o una regla y una pregunta pierde su respaldo, la prue
 
 ### 7.4. Cómo se usarán
 
-- **Para la búsqueda:** en una pregunta de las categorías A o C se mira si entre los fragmentos recuperados figura el de la sección citada, y si esos fragmentos contienen los datos esperados.
+- **Para la búsqueda:** en una pregunta de las categorías A, C o G se mira si entre los fragmentos que la acompañan figura el de la sección citada, y si esos fragmentos contienen los datos esperados.
 - **Para los modelos:** una respuesta cuenta como correcta si menciona los datos esperados, o si declina o pide aclaración cuando eso es lo esperado.
 
 El criterio automático es mínimo: comprueba que un dato aparece, no que la explicación sea buena. La comparación de modelos lo complementará con una revisión de las respuestas.

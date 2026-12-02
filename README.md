@@ -166,7 +166,7 @@ Este objetivo construye los ejecutables necesarios, mide los programas del corpu
 cmake --build build --target conocimiento
 ```
 
-CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo, y `TestAsistente`, que comprueba la división de la base en fragmentos, la búsqueda en ella y que cada una de las 50 preguntas de evaluación tiene respaldo en la documentación o en el traductor.
+CTest incluye `TestBaseConocimiento`, que falla si esos documentos dejan de coincidir con el núcleo, y `TestAsistente`, que comprueba la división de la base en fragmentos, la búsqueda en ella y que cada una de las 60 preguntas de evaluación tiene respaldo en la documentación o en el traductor.
 
 La búsqueda ordena los fragmentos por las palabras que comparten con la pregunta, sin usar ningún modelo. Para medirla con las preguntas de evaluación:
 
