@@ -9,9 +9,9 @@ class QSyntaxHighlighter;
 /**
  * @brief Editor de texto para codigo ensamblador: letra de ancho fijo, numeros de linea y color.
  *
- * Los numeros de linea son los mismos que citan los diagnosticos. El color distingue por su
- * forma los comentarios, las etiquetas, la instruccion y los numeros; no decide que se acepta
- * ni como se traduce, que es tarea del nucleo.
+ * Los numeros de linea son los mismos que citan los diagnosticos. El editor distingue por su
+ * forma el comentario, la etiqueta y la instruccion; no decide que se acepta ni como se
+ * traduce, que es tarea del nucleo.
  */
 class EditorDeCodigo : public QPlainTextEdit {
 public:

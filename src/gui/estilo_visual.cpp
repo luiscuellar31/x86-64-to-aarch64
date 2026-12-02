@@ -24,37 +24,29 @@ public:
 
 static ColoresDeLaInterfaz coloresDelTemaClaro() {
     ColoresDeLaInterfaz colores;
-    colores.fondo = QColor("#F3F4F8");
-    colores.superficie = QColor("#FFFFFF");
-    colores.superficieSuave = QColor("#F6F7FA");
-    colores.borde = QColor("#DFE2EA");
-    colores.texto = QColor("#1D2130");
-    colores.textoSecundario = QColor("#687083");
-    colores.acento = QColor("#4F46E5");
-    colores.textoSobreAcento = QColor("#FFFFFF");
-    colores.error = QColor("#D92D20");
-    colores.codigoInstruccion = QColor("#4338CA");
-    colores.codigoEtiqueta = QColor("#B4540A");
-    colores.codigoNumero = QColor("#0E7C66");
-    colores.codigoComentario = QColor("#8A91A1");
+    colores.fondo = QColor("#FFFFFF");
+    colores.linea = QColor("#E2E2E2");
+    colores.texto = QColor("#222222");
+    colores.textoSecundario = QColor("#737373");
+    colores.seleccion = QColor("#CFE2FF");
+    colores.correspondencia = QColor("#FFF0B3");
+    colores.error = QColor("#C0392B");
+    colores.codigoInstruccion = QColor("#0B5CAD");
+    colores.codigoComentario = QColor("#8E8E8E");
     return colores;
 }
 
 static ColoresDeLaInterfaz coloresDelTemaOscuro() {
     ColoresDeLaInterfaz colores;
-    colores.fondo = QColor("#14161B");
-    colores.superficie = QColor("#1D2027");
-    colores.superficieSuave = QColor("#252932");
-    colores.borde = QColor("#323742");
-    colores.texto = QColor("#E7E9EF");
-    colores.textoSecundario = QColor("#9BA3B4");
-    colores.acento = QColor("#818CF8");
-    colores.textoSobreAcento = QColor("#14161B");
-    colores.error = QColor("#F97066");
-    colores.codigoInstruccion = QColor("#A5B4FC");
-    colores.codigoEtiqueta = QColor("#FDBA74");
-    colores.codigoNumero = QColor("#5EEAD4");
-    colores.codigoComentario = QColor("#7C8496");
+    colores.fondo = QColor("#1E1E1E");
+    colores.linea = QColor("#3A3A3A");
+    colores.texto = QColor("#E6E6E6");
+    colores.textoSecundario = QColor("#9A9A9A");
+    colores.seleccion = QColor("#2F4F78");
+    colores.correspondencia = QColor("#4A4222");
+    colores.error = QColor("#F0817A");
+    colores.codigoInstruccion = QColor("#7DB3F2");
+    colores.codigoComentario = QColor("#7C7C7C");
     return colores;
 }
 
@@ -75,118 +67,90 @@ static QPalette componerPaleta(const ColoresDeLaInterfaz& colores) {
     QPalette paleta;
     paleta.setColor(QPalette::Window, colores.fondo);
     paleta.setColor(QPalette::WindowText, colores.texto);
-    paleta.setColor(QPalette::Base, colores.superficie);
-    paleta.setColor(QPalette::AlternateBase, colores.superficieSuave);
+    paleta.setColor(QPalette::Base, colores.fondo);
     paleta.setColor(QPalette::Text, colores.texto);
     paleta.setColor(QPalette::PlaceholderText, colores.textoSecundario);
-    paleta.setColor(QPalette::Button, colores.superficie);
+    paleta.setColor(QPalette::Button, colores.fondo);
     paleta.setColor(QPalette::ButtonText, colores.texto);
-    paleta.setColor(QPalette::Highlight, colores.acento);
-    paleta.setColor(QPalette::HighlightedText, colores.textoSobreAcento);
-    paleta.setColor(QPalette::ToolTipBase, colores.superficie);
+    // El texto seleccionado conserva su color: solo cambia el fondo.
+    paleta.setColor(QPalette::Highlight, colores.seleccion);
+    paleta.setColor(QPalette::HighlightedText, colores.texto);
+    paleta.setColor(QPalette::ToolTipBase, colores.fondo);
     paleta.setColor(QPalette::ToolTipText, colores.texto);
-    paleta.setColor(QPalette::Mid, colores.borde);
+    paleta.setColor(QPalette::Mid, colores.linea);
     paleta.setColor(QPalette::Disabled, QPalette::ButtonText, colores.textoSecundario);
     paleta.setColor(QPalette::Disabled, QPalette::Text, colores.textoSecundario);
     paleta.setColor(QPalette::Disabled, QPalette::WindowText, colores.textoSecundario);
     return paleta;
 }
 
-// La hoja de estilo define las formas: bordes redondeados, rellenos y espacios. Los colores del
-// texto y de los fondos generales vienen de la paleta.
+// La hoja de estilo define las formas: lineas finas, botones planos y espacios. Los colores del
+// texto y del fondo vienen de la paleta.
 static QString componerHojaDeEstilo(const ColoresDeLaInterfaz& colores) {
     QString hoja = R"(
-        *[tarjeta="true"] {
-            background: @superficie;
-            border: 1px solid @borde;
-            border-radius: 12px;
-        }
         QLabel { background: transparent; border: none; }
-        QLabel#tituloDeLaVentana { font-size: 20px; font-weight: 600; }
-        QLabel[tituloDeTarjeta="true"] { font-size: 13px; font-weight: 600; }
+        QLabel[tituloDeZona="true"] { font-weight: 600; }
         QLabel[secundario="true"] { color: @textoSecundario; font-size: 12px; }
+        QLabel#detalleDeLinea { color: @textoSecundario; }
+        QLabel#detalleDeLinea[tono="regla"], QLabel#detalleDeLinea[tono="error"] { color: @texto; }
 
-        QLabel#detalleDeLinea {
-            background: @superficie;
-            border: 1px solid @borde;
-            border-radius: 10px;
-            padding: 9px 12px;
-            color: @textoSecundario;
-        }
-        QLabel#detalleDeLinea[tono="regla"] {
-            background: @acentoMuySuave;
-            border: 1px solid @acentoSuave;
-            color: @texto;
-        }
-        QLabel#detalleDeLinea[tono="error"] {
-            background: @errorMuySuave;
-            border: 1px solid @errorSuave;
-            color: @texto;
-        }
+        QFrame[divisor="true"] { background: @linea; border: none; max-height: 1px; min-height: 1px; }
 
         QPlainTextEdit { background: transparent; border: none; }
-        QPlainTextEdit#respuestaDelAsistente {
-            background: @superficieSuave;
-            border: 1px solid @borde;
-            border-radius: 10px;
-            padding: 6px;
-        }
 
         QLineEdit {
-            background: @superficieSuave;
-            border: 1px solid @borde;
-            border-radius: 8px;
-            padding: 7px 10px;
+            background: @fondo;
+            border: 1px solid @linea;
+            border-radius: 6px;
+            padding: 6px 8px;
         }
-        QLineEdit:focus { border: 1px solid @acento; }
+        QLineEdit:focus { border: 1px solid @textoSecundario; }
 
         QPushButton {
-            background: @superficie;
-            border: 1px solid @borde;
-            border-radius: 8px;
-            padding: 6px 14px;
-            font-weight: 500;
+            background: transparent;
+            border: 1px solid @linea;
+            border-radius: 6px;
+            padding: 5px 12px;
         }
-        QPushButton:hover { background: @superficieSuave; }
-        QPushButton:pressed { background: @borde; }
-        QPushButton:focus { border: 1px solid @acento; }
-        QPushButton:disabled { color: @textoSecundario; background: @superficieSuave; }
+        QPushButton:hover { background: @relleno; }
+        QPushButton:pressed { background: @linea; }
+        QPushButton:focus { border: 1px solid @textoSecundario; }
+        QPushButton:disabled { color: @textoSecundario; }
         QPushButton[principal="true"] {
-            background: @acento;
-            border: 1px solid @acento;
-            color: @textoSobreAcento;
-            font-weight: 600;
+            background: @texto;
+            border: 1px solid @texto;
+            color: @fondo;
         }
-        QPushButton[principal="true"]:hover { background: @acentoIntenso; }
-        QPushButton[principal="true"]:pressed { background: @acentoIntenso; }
+        QPushButton[principal="true"]:hover { background: @textoSecundario; border: 1px solid @textoSecundario; }
+        QPushButton[principal="true"]:pressed { background: @textoSecundario; }
         QPushButton[principal="true"]:disabled {
-            background: @borde;
-            border: 1px solid @borde;
+            background: @linea;
+            border: 1px solid @linea;
             color: @textoSecundario;
         }
 
         QCheckBox { spacing: 8px; }
         QCheckBox::indicator {
-            width: 14px;
-            height: 14px;
+            width: 12px;
+            height: 12px;
             border: 1px solid @textoSecundario;
-            border-radius: 4px;
-            background: @superficieSuave;
+            border-radius: 3px;
+            background: @fondo;
         }
         QCheckBox::indicator:checked {
-            border: 4px solid @superficieSuave;
-            background: @acento;
             width: 8px;
             height: 8px;
+            border: 3px solid @fondo;
+            background: @texto;
         }
 
-        QSplitter::handle { background: transparent; }
-        QSplitter::handle:horizontal { width: 10px; }
-        QSplitter::handle:vertical { height: 10px; }
+        QSplitter::handle { background: @linea; }
+        QSplitter::handle:horizontal { width: 1px; }
+        QSplitter::handle:vertical { height: 1px; }
 
         QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
         QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
-        QScrollBar::handle { background: @borde; border-radius: 3px; }
+        QScrollBar::handle { background: @linea; border-radius: 3px; }
         QScrollBar::handle:vertical { min-height: 28px; }
         QScrollBar::handle:horizontal { min-width: 28px; }
         QScrollBar::handle:hover { background: @textoSecundario; }
@@ -194,25 +158,19 @@ static QString componerHojaDeEstilo(const ColoresDeLaInterfaz& colores) {
         QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
         QToolTip {
-            background: @superficie;
+            background: @fondo;
             color: @texto;
-            border: 1px solid @borde;
+            border: 1px solid @linea;
             padding: 6px;
         }
     )";
 
-    hoja.replace("@superficieSuave", colores.superficieSuave.name());
-    hoja.replace("@superficie", colores.superficie.name());
-    hoja.replace("@borde", colores.borde.name());
+    hoja.replace("@fondo", colores.fondo.name());
+    hoja.replace("@linea", colores.linea.name());
     hoja.replace("@textoSecundario", colores.textoSecundario.name());
-    hoja.replace("@textoSobreAcento", colores.textoSobreAcento.name());
     hoja.replace("@texto", colores.texto.name());
-    hoja.replace("@errorMuySuave", conOpacidad(colores.error, 20));
-    hoja.replace("@errorSuave", conOpacidad(colores.error, 80));
-    hoja.replace("@acentoMuySuave", conOpacidad(colores.acento, 22));
-    hoja.replace("@acentoSuave", conOpacidad(colores.acento, 70));
-    hoja.replace("@acentoIntenso", colores.acento.darker(112).name());
-    hoja.replace("@acento", colores.acento.name());
+    // Relleno tenue de un boton bajo el puntero.
+    hoja.replace("@relleno", conOpacidad(colores.textoSecundario, 28));
     return hoja;
 }
 
@@ -229,15 +187,9 @@ void aplicarEstiloVisual(QApplication& aplicacion) {
                      [&aplicacion]() { aplicarTemaVigente(aplicacion); });
 }
 
-QFrame* crearTarjeta(QWidget* padre) {
-    auto* tarjeta = new QFrame(padre);
-    tarjeta->setProperty("tarjeta", true);
-    return tarjeta;
-}
-
-QLabel* crearTituloDeTarjeta(const QString& titulo, QWidget* controlAsociado, QWidget* padre) {
+QLabel* crearTituloDeZona(const QString& titulo, QWidget* controlAsociado, QWidget* padre) {
     auto* etiqueta = new QLabel(titulo, padre);
-    etiqueta->setProperty("tituloDeTarjeta", true);
+    etiqueta->setProperty("tituloDeZona", true);
     etiqueta->setBuddy(controlAsociado);
     return etiqueta;
 }
@@ -247,4 +199,10 @@ QLabel* crearTextoSecundario(const QString& texto, QWidget* padre) {
     etiqueta->setProperty("secundario", true);
     etiqueta->setWordWrap(true);
     return etiqueta;
+}
+
+QFrame* crearLineaDivisoria(QWidget* padre) {
+    auto* linea = new QFrame(padre);
+    linea->setProperty("divisor", true);
+    return linea;
 }

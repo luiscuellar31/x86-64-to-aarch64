@@ -42,18 +42,28 @@ static void pedirGlobo(QPlainTextEdit* editor, int linea) {
     QApplication::sendEvent(editor->viewport(), &peticion);
 }
 
-// Color con el que el editor muestra el caracter de una posicion de la linea. Invalido si la
-// posicion no tiene color propio.
-static QColor colorDelCodigo(const QTextBlock& linea, int posicion) {
+// Formato con el que el editor muestra el caracter de una posicion de la linea. Vacio si la
+// posicion no tiene ninguno propio.
+static QTextCharFormat formatoDelCodigo(const QTextBlock& linea, int posicion) {
     for (const QTextLayout::FormatRange& tramo : linea.layout()->formats()) {
         if (posicion >= tramo.start && posicion < tramo.start + tramo.length) {
-            return tramo.format.foreground().color();
+            return tramo.format;
         }
     }
-    return QColor();
+    return QTextCharFormat();
 }
 
-// El editor de codigo numera las lineas y colorea el texto sin modificarlo.
+static bool tieneColor(const QTextBlock& linea, int posicion, const QColor& color) {
+    QTextCharFormat formato = formatoDelCodigo(linea, posicion);
+    return formato.hasProperty(QTextFormat::ForegroundBrush) && formato.foreground().color() == color;
+}
+
+static bool sinColorPropio(const QTextBlock& linea, int posicion) {
+    return !formatoDelCodigo(linea, posicion).hasProperty(QTextFormat::ForegroundBrush);
+}
+
+// El editor de codigo numera las lineas y distingue comentario, etiqueta e instruccion sin
+// modificar el texto.
 static void probarEditorDeCodigo() {
     EditorDeCodigo editor;
     ColoresDeLaInterfaz colores = coloresDeLaInterfaz();
@@ -62,25 +72,25 @@ static void probarEditorDeCodigo() {
     editor.setPlainText(codigo);
     QCoreApplication::processEvents();
 
-    // Etiqueta, instruccion, numero y comentario, cada uno con su color; el resto, sin color propio.
+    // La etiqueta se destaca con el grosor de la letra; la instruccion y el comentario, con un
+    // color cada uno. Operandos y numeros quedan con el color del texto.
     QTextBlock primera = editor.document()->findBlockByNumber(0);
-    assert(colorDelCodigo(primera, 0) == colores.codigoEtiqueta);
-    assert(colorDelCodigo(primera, 8) == colores.codigoInstruccion);
-    assert(!colorDelCodigo(primera, 12).isValid());
-    assert(colorDelCodigo(primera, 17) == colores.codigoNumero);
-    assert(colorDelCodigo(primera, 20) == colores.codigoComentario);
-    assert(colorDelCodigo(primera, 26) == colores.codigoComentario);
+    assert(formatoDelCodigo(primera, 0).fontWeight() == QFont::DemiBold && sinColorPropio(primera, 0));
+    assert(tieneColor(primera, 8, colores.codigoInstruccion));
+    assert(sinColorPropio(primera, 12) && sinColorPropio(primera, 17));
+    assert(tieneColor(primera, 20, colores.codigoComentario));
+    assert(tieneColor(primera, 26, colores.codigoComentario));
 
-    // Las cifras de un registro no son un numero; el inmediato con "#" si lo es, con su signo.
     QTextBlock segunda = editor.document()->findBlockByNumber(1);
-    assert(colorDelCodigo(segunda, 4) == colores.codigoInstruccion);
-    assert(!colorDelCodigo(segunda, 9).isValid());
-    assert(colorDelCodigo(segunda, 18) == colores.codigoNumero);
-    assert(colorDelCodigo(segunda, 21) == colores.codigoNumero);
+    assert(tieneColor(segunda, 4, colores.codigoInstruccion));
+    assert(sinColorPropio(segunda, 9) && sinColorPropio(segunda, 18));
 
     // Una linea de comentario no tiene instruccion, y una etiqueta sola tampoco.
-    assert(colorDelCodigo(editor.document()->findBlockByNumber(2), 2) == colores.codigoComentario);
-    assert(colorDelCodigo(editor.document()->findBlockByNumber(3), 0) == colores.codigoEtiqueta);
+    QTextBlock tercera = editor.document()->findBlockByNumber(2);
+    assert(tieneColor(tercera, 0, colores.codigoComentario) && tieneColor(tercera, 2, colores.codigoComentario));
+    QTextBlock cuarta = editor.document()->findBlockByNumber(3);
+    assert(formatoDelCodigo(cuarta, 0).fontWeight() == QFont::DemiBold);
+    assert(cuarta.layout()->formats().size() == 1);
 
     // Colorear, y volver a hacerlo al cambiar el tema del sistema, no modifica el texto ni lo
     // añade al historial de deshacer.
@@ -88,7 +98,7 @@ static void probarEditorDeCodigo() {
     QCoreApplication::sendEvent(&editor, &cambioDePaleta);
     QCoreApplication::processEvents();
     assert(editor.toPlainText() == codigo);
-    assert(colorDelCodigo(primera, 8) == colores.codigoInstruccion);
+    assert(tieneColor(primera, 8, colores.codigoInstruccion));
 
     // La franja de numeros se ensancha cuando las lineas pasan a tener tres cifras.
     int anchoConPocasLineas = editor.anchoDeLaFranjaDeNumeros();
@@ -196,7 +206,7 @@ int main(int argc, char* argv[]) {
     assert(salida->extraSelections().isEmpty() && !detalle->text().contains("regla"));
     // En su lugar, el detalle bajo el codigo explica el error de la linea del cursor.
     assert(detalle->property("tono").toString() == "error");
-    assert(detalle->text().contains("Línea 2") && detalle->text().contains("E021"));
+    assert(detalle->text().contains("Línea 2") && detalle->text().contains("error <b>E021</b>"));
     assert(detalle->text().contains("Sugerencia: use un registro de 64 bits"));
     moverCursorALinea(entrada, 3);
     assert(detalle->property("tono").toString() == "neutro" && !detalle->text().contains("E021"));

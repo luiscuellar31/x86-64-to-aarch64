@@ -76,7 +76,7 @@ private:
     // Resalta la linea x86-64 del cursor y sus lineas AArch64, y muestra la regla aplicada o,
     // si la linea tiene un diagnostico, su error.
     void actualizarCorrespondencia();
-    // Texto del recuadro bajo el codigo. El tono es "regla", "error" o "neutro".
+    // Texto de la linea de detalle bajo el codigo. El tono es "regla", "error" o "neutro".
     void mostrarDetalleDeLinea(const QString& texto, const char* tono);
     void elegirEntrada();
     void elegirSalida();

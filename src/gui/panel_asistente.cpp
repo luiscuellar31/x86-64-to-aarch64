@@ -26,7 +26,7 @@ static const int kTiempoMaximoDeComprobacionMs = 3000;
 static const int kMaximoDeTokens = 2048;
 
 static const char* kTextoSinLinea =
-    "Pregunta general. Para preguntar por una línea, coloca el cursor en una línea traducida o con error.";
+    "Pregunta general. Con el cursor en una línea traducida o con error, la pregunta se refiere a ella.";
 
 // Cuerpo de la consulta en el formato de conversacion de llama-server.
 static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta, bool conRazonamiento) {
@@ -113,8 +113,7 @@ void PanelAsistente::crearControles() {
     pregunta = new QLineEdit(this);
     pregunta->setObjectName("preguntaAlAsistente");
     pregunta->setPlaceholderText("Por ejemplo: ¿por qué esta línea usa tres operandos?");
-    QLabel* titulo = crearTituloDeTarjeta("A&sistente", pregunta, this);
-    QLabel* leyenda = crearTextoSecundario("Pregunta sobre el traductor o sobre la línea del cursor.", this);
+    QLabel* titulo = crearTituloDeZona("A&sistente", pregunta, this);
 
     botonPreguntar = new QPushButton("&Preguntar", this);
     botonPreguntar->setObjectName("botonPreguntar");
@@ -141,6 +140,7 @@ void PanelAsistente::crearControles() {
     respuesta->setObjectName("respuestaDelAsistente");
     respuesta->setReadOnly(true);
     respuesta->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    respuesta->document()->setDocumentMargin(0);
     respuesta->setPlaceholderText("Aquí se mostrará la respuesta, con los fragmentos de la documentación consultados.");
 
     auto* filaDeAcciones = new QHBoxLayout;
@@ -150,10 +150,9 @@ void PanelAsistente::crearControles() {
     filaDeAcciones->addWidget(botonPreguntar);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(14, 10, 14, 10);
     layout->setSpacing(8);
     layout->addWidget(titulo);
-    layout->addWidget(leyenda);
     layout->addWidget(pregunta);
     layout->addWidget(contexto);
     layout->addWidget(razonar);

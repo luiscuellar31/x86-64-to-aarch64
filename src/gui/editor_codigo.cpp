@@ -22,7 +22,7 @@ private:
     EditorDeCodigo* editor;
 };
 
-// Colorea cada linea por su forma: comentario, etiqueta, instruccion y numeros.
+// Distingue en cada linea, por su forma, el comentario, la etiqueta y la instruccion.
 class ResaltadorDeEnsamblador : public QSyntaxHighlighter {
 public:
     explicit ResaltadorDeEnsamblador(QTextDocument* documento) : QSyntaxHighlighter(documento) {}
@@ -40,14 +40,14 @@ protected:
                       colores.codigoComentario);
         }
 
-        // Una etiqueta es un nombre seguido de dos puntos al principio de la linea.
+        // Una etiqueta es un nombre seguido de dos puntos al principio de la linea. Se destaca
+        // con el grosor de la letra, no con un color.
         static const QRegularExpression formaDeEtiqueta("^\\s*([A-Za-z_.][A-Za-z0-9_.]*)\\s*:");
         QRegularExpressionMatch etiqueta = formaDeEtiqueta.match(codigo);
         qsizetype finDeLaEtiqueta = 0;
         if (etiqueta.hasMatch()) {
             finDeLaEtiqueta = etiqueta.capturedEnd(0);
             QTextCharFormat formatoDeEtiqueta;
-            formatoDeEtiqueta.setForeground(colores.codigoEtiqueta);
             formatoDeEtiqueta.setFontWeight(QFont::DemiBold);
             setFormat(static_cast<int>(etiqueta.capturedStart(1)), static_cast<int>(etiqueta.capturedLength(1)),
                       formatoDeEtiqueta);
@@ -56,24 +56,9 @@ protected:
         // La instruccion es la primera palabra que sigue a la etiqueta, si la hay.
         static const QRegularExpression formaDeInstruccion("[A-Za-z_.][A-Za-z0-9_.]*");
         QRegularExpressionMatch instruccion = formaDeInstruccion.match(codigo, finDeLaEtiqueta);
-        qsizetype finDeLaInstruccion = finDeLaEtiqueta;
         if (instruccion.hasMatch()) {
-            finDeLaInstruccion = instruccion.capturedEnd(0);
-            QTextCharFormat formatoDeInstruccion;
-            formatoDeInstruccion.setForeground(colores.codigoInstruccion);
-            formatoDeInstruccion.setFontWeight(QFont::DemiBold);
             setFormat(static_cast<int>(instruccion.capturedStart(0)), static_cast<int>(instruccion.capturedLength(0)),
-                      formatoDeInstruccion);
-        }
-
-        // Numeros de los operandos: decimales o hexadecimales, con el "#" de AArch64 si lo llevan.
-        // Las cifras de un nombre de registro, como x19, no se cuentan como numero.
-        static const QRegularExpression formaDeNumero("#-?(0[xX][0-9A-Fa-f]+|\\d+)|(?<![A-Za-z0-9_.])(0[xX][0-9A-Fa-f]+|\\d+)\\b");
-        QRegularExpressionMatchIterator numeros = formaDeNumero.globalMatch(codigo, finDeLaInstruccion);
-        while (numeros.hasNext()) {
-            QRegularExpressionMatch numero = numeros.next();
-            setFormat(static_cast<int>(numero.capturedStart(0)), static_cast<int>(numero.capturedLength(0)),
-                      colores.codigoNumero);
+                      colores.codigoInstruccion);
         }
     }
 };

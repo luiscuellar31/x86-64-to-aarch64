@@ -7,6 +7,7 @@
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QFrame>
+#include <initializer_list>
 #include <QHBoxLayout>
 #include <QHelpEvent>
 #include <QLabel>
@@ -25,11 +26,9 @@ static const char* kTextoSinCorrespondencia =
     "Coloca el cursor en una línea x86-64 traducida para ver las líneas AArch64 que le corresponden, "
     "o en una línea marcada para ver su error.";
 
-// Los dos colores son translucidos para que el texto resaltado siga leyendose con tema claro u oscuro.
-static QColor colorDeCorrespondencia(const QPlainTextEdit* editor) {
-    QColor color = editor->palette().color(QPalette::Highlight);
-    color.setAlpha(64);
-    return color;
+// Marca de la linea del cursor y de las lineas que le corresponden, como un rotulador.
+static QColor colorDeCorrespondencia() {
+    return coloresDeLaInterfaz().correspondencia;
 }
 
 static QColor colorDeError() {
@@ -95,23 +94,15 @@ static QString componerGlobo(const MapeoTraduccion& mapeo) {
     return globo;
 }
 
-// Tarjeta con un titulo y, debajo, el editor al que se refiere.
-static QWidget* crearTarjetaDeEditor(const QString& titulo, const QString& leyenda, QPlainTextEdit* editor,
-                                     QWidget* padre) {
-    QFrame* tarjeta = crearTarjeta(padre);
-    auto* encabezado = new QHBoxLayout;
-    encabezado->addWidget(crearTituloDeTarjeta(titulo, editor, tarjeta));
-    QLabel* textoDeLaLeyenda = crearTextoSecundario(leyenda, tarjeta);
-    textoDeLaLeyenda->setWordWrap(false);
-    encabezado->addWidget(textoDeLaLeyenda);
-    encabezado->addStretch();
-
-    auto* layout = new QVBoxLayout(tarjeta);
-    layout->setContentsMargins(14, 12, 6, 8);
-    layout->setSpacing(8);
-    layout->addLayout(encabezado);
+// Zona con un titulo y, debajo, el editor al que se refiere.
+static QWidget* crearZonaDeEditor(const QString& titulo, QPlainTextEdit* editor, QWidget* padre) {
+    auto* zona = new QWidget(padre);
+    auto* layout = new QVBoxLayout(zona);
+    layout->setContentsMargins(14, 10, 4, 6);
+    layout->setSpacing(6);
+    layout->addWidget(crearTituloDeZona(titulo, editor, zona));
     layout->addWidget(editor);
-    return tarjeta;
+    return zona;
 }
 
 VentanaTraductor::VentanaTraductor(const std::filesystem::path& raizDelProyecto, int puertoDelAsistente,
@@ -130,7 +121,10 @@ VentanaTraductor::VentanaTraductor(const std::filesystem::path& raizDelProyecto,
 void VentanaTraductor::crearEditores() {
     entradaX86 = new EditorDeCodigo(this);
     entradaX86->setObjectName("entradaX86");
-    entradaX86->setPlaceholderText("Escribe o carga código x86-64 en sintaxis Intel/NASM.");
+    entradaX86->setPlaceholderText(
+        "Escribe o carga código x86-64 en sintaxis Intel/NASM.\n\n"
+        "Subconjunto entero de 64 bits. Un programa cuya traducción no sería equivalente "
+        "por sus flags, su uso de la pila o sus inmediatos se rechaza con un diagnóstico.");
 
     salidaAArch64 = new EditorDeCodigo(this);
     salidaAArch64->setObjectName("salidaAArch64");
@@ -144,12 +138,15 @@ void VentanaTraductor::crearEditores() {
     QFont letraDeCodigo = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     letraDeCodigo.setPointSize(12);
     explicaciones->setFont(letraDeCodigo);
+    // Sin margen propio, el texto queda alineado con el titulo de su zona.
+    explicaciones->document()->setDocumentMargin(0);
+    explicaciones->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 }
 
 void VentanaTraductor::crearBotones() {
     botonTraducir = new QPushButton("&Traducir", this);
     botonTraducir->setObjectName("botonTraducir");
-    // Es la accion principal de la ventana: la hoja de estilo la destaca.
+    // Es la accion principal de la ventana: la unica que la hoja de estilo rellena.
     botonTraducir->setProperty("principal", true);
     botonLimpiar = new QPushButton("&Limpiar", this);
     botonLimpiar->setObjectName("botonLimpiar");
@@ -161,34 +158,23 @@ void VentanaTraductor::crearBotones() {
     botonGuardar->setEnabled(false);
 }
 
-// Arriba, el titulo con las acciones. Debajo, a la izquierda el codigo y sus explicaciones, y
-// a la derecha el asistente, a toda la altura.
+// Arriba, las acciones. Debajo, a la izquierda el codigo con sus explicaciones y a la derecha
+// el asistente. Las zonas se separan con lineas finas que pueden arrastrarse.
 void VentanaTraductor::organizarVentana() {
-    auto* titulo = new QLabel("Traductor x86-64 → AArch64", this);
-    titulo->setObjectName("tituloDeLaVentana");
-    QLabel* restricciones = crearTextoSecundario(
-        "Subconjunto entero de 64 bits. Un programa cuya traducción no sería equivalente por "
-        "sus flags, su uso de la pila o sus inmediatos se rechaza con un diagnóstico.", this);
-
-    auto* presentacion = new QVBoxLayout;
-    presentacion->setSpacing(2);
-    presentacion->addWidget(titulo);
-    presentacion->addWidget(restricciones);
-
-    auto* encabezado = new QHBoxLayout;
-    encabezado->setSpacing(8);
-    encabezado->addLayout(presentacion, 1);
-    encabezado->addWidget(botonCargar, 0, Qt::AlignBottom);
-    encabezado->addWidget(botonGuardar, 0, Qt::AlignBottom);
-    encabezado->addWidget(botonLimpiar, 0, Qt::AlignBottom);
-    encabezado->addWidget(botonTraducir, 0, Qt::AlignBottom);
+    auto* acciones = new QHBoxLayout;
+    acciones->setContentsMargins(14, 10, 14, 10);
+    acciones->setSpacing(8);
+    acciones->addWidget(botonTraducir);
+    acciones->addWidget(botonLimpiar);
+    acciones->addWidget(botonCargar);
+    acciones->addWidget(botonGuardar);
+    acciones->addStretch();
 
     auto* panelesDeCodigo = new QSplitter(Qt::Horizontal, this);
-    panelesDeCodigo->addWidget(crearTarjetaDeEditor("&x86-64", "entrada", entradaX86, this));
-    panelesDeCodigo->addWidget(crearTarjetaDeEditor("&AArch64", "salida", salidaAArch64, this));
+    panelesDeCodigo->addWidget(crearZonaDeEditor("&x86-64", entradaX86, this));
+    panelesDeCodigo->addWidget(crearZonaDeEditor("&AArch64", salidaAArch64, this));
     panelesDeCodigo->setStretchFactor(0, 1);
     panelesDeCodigo->setStretchFactor(1, 1);
-    panelesDeCodigo->setChildrenCollapsible(false);
 
     detalleDeLinea = new QLabel(kTextoSinCorrespondencia, this);
     detalleDeLinea->setObjectName("detalleDeLinea");
@@ -197,36 +183,35 @@ void VentanaTraductor::organizarVentana() {
 
     auto* zonaDeExplicaciones = new QWidget(this);
     auto* layoutDeExplicaciones = new QVBoxLayout(zonaDeExplicaciones);
-    layoutDeExplicaciones->setContentsMargins(0, 0, 0, 0);
-    layoutDeExplicaciones->setSpacing(10);
+    layoutDeExplicaciones->setContentsMargins(14, 10, 4, 6);
+    layoutDeExplicaciones->setSpacing(8);
     layoutDeExplicaciones->addWidget(detalleDeLinea);
-    layoutDeExplicaciones->addWidget(
-        crearTarjetaDeEditor("&Explicaciones y diagnósticos", "de la última traducción", explicaciones, this), 1);
+    layoutDeExplicaciones->addWidget(crearTituloDeZona("&Explicaciones y diagnósticos", explicaciones, this));
+    layoutDeExplicaciones->addWidget(explicaciones, 1);
 
     auto* columnaDeTraduccion = new QSplitter(Qt::Vertical, this);
     columnaDeTraduccion->addWidget(panelesDeCodigo);
     columnaDeTraduccion->addWidget(zonaDeExplicaciones);
-    columnaDeTraduccion->setStretchFactor(0, 2);
-    columnaDeTraduccion->setStretchFactor(1, 1);
-    columnaDeTraduccion->setChildrenCollapsible(false);
+    columnaDeTraduccion->setStretchFactor(0, 5);
+    columnaDeTraduccion->setStretchFactor(1, 2);
 
-    QFrame* tarjetaDelAsistente = crearTarjeta(this);
-    auto* layoutDelAsistente = new QVBoxLayout(tarjetaDelAsistente);
-    layoutDelAsistente->setContentsMargins(14, 12, 14, 12);
-    layoutDelAsistente->addWidget(panelAsistente);
-    tarjetaDelAsistente->setMinimumWidth(320);
-
+    panelAsistente->setMinimumWidth(300);
     auto* cuerpo = new QSplitter(Qt::Horizontal, this);
     cuerpo->addWidget(columnaDeTraduccion);
-    cuerpo->addWidget(tarjetaDelAsistente);
+    cuerpo->addWidget(panelAsistente);
     cuerpo->setStretchFactor(0, 5);
     cuerpo->setStretchFactor(1, 2);
-    cuerpo->setChildrenCollapsible(false);
+
+    for (QSplitter* divisor : {panelesDeCodigo, columnaDeTraduccion, cuerpo}) {
+        divisor->setHandleWidth(1);
+        divisor->setChildrenCollapsible(false);
+    }
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 14, 18, 16);
-    layout->setSpacing(12);
-    layout->addLayout(encabezado);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    layout->addLayout(acciones);
+    layout->addWidget(crearLineaDivisoria(this));
     layout->addWidget(cuerpo, 1);
 }
 
@@ -264,8 +249,9 @@ void VentanaTraductor::invalidarResultado() {
 }
 
 // Diagnosticos de una linea para el detalle bajo el codigo: codigo, mensaje y sugerencia.
-// Vacio si la linea no tiene ninguno.
+// Solo el codigo del error lleva color. Vacio si la linea no tiene ninguno.
 static QString componerDetalleDeLosErrores(const ResultadoTraduccion& resultado, int lineaX86) {
+    QString colorDelError = coloresDeLaInterfaz().error.name();
     QString detalle;
     for (const auto& diagnostico : resultado.diagnosticos) {
         if (diagnostico.numeroLinea != lineaX86) {
@@ -274,9 +260,9 @@ static QString componerDetalleDeLosErrores(const ResultadoTraduccion& resultado,
         if (!detalle.isEmpty()) {
             detalle += "<br>";
         }
-        detalle += QString("<b>Línea %1</b> · error <b>%2</b> — %3")
+        detalle += QString("<b>Línea %1</b> · <span style=\"color: %2;\">error <b>%3</b></span> — %4")
             .arg(lineaX86)
-            .arg(QString::fromStdString(diagnostico.codigo).toHtmlEscaped(),
+            .arg(colorDelError, QString::fromStdString(diagnostico.codigo).toHtmlEscaped(),
                  QString::fromStdString(diagnostico.mensaje).toHtmlEscaped());
         if (!diagnostico.ayuda.sugerencia.empty()) {
             detalle += "<br>Sugerencia: " + QString::fromStdString(diagnostico.ayuda.sugerencia).toHtmlEscaped();
@@ -287,7 +273,7 @@ static QString componerDetalleDeLosErrores(const ResultadoTraduccion& resultado,
 
 void VentanaTraductor::mostrarDetalleDeLinea(const QString& texto, const char* tono) {
     detalleDeLinea->setText(texto);
-    // El tono elige el color del recuadro en la hoja de estilo, que debe volver a aplicarse.
+    // El tono elige el color del texto en la hoja de estilo, que debe volver a aplicarse.
     detalleDeLinea->setProperty("tono", tono);
     detalleDeLinea->style()->unpolish(detalleDeLinea);
     detalleDeLinea->style()->polish(detalleDeLinea);
@@ -306,7 +292,7 @@ void VentanaTraductor::actualizarCorrespondencia() {
             lineasConError.push_back(diagnostico.numeroLinea);
         }
         resaltarLineas(entradaX86, lineasConError, colorDeError());
-        resaltarLineas(salidaAArch64, {}, colorDeCorrespondencia(salidaAArch64));
+        resaltarLineas(salidaAArch64, {}, colorDeCorrespondencia());
         QString errores = componerDetalleDeLosErrores(resultadoVigente, lineaX86);
         if (errores.isEmpty()) {
             mostrarDetalleDeLinea(kTextoSinCorrespondencia, "neutro");
@@ -316,8 +302,8 @@ void VentanaTraductor::actualizarCorrespondencia() {
         return;
     }
 
-    resaltarLineas(entradaX86, {lineaX86}, colorDeCorrespondencia(entradaX86));
-    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64, colorDeCorrespondencia(salidaAArch64));
+    resaltarLineas(entradaX86, {lineaX86}, colorDeCorrespondencia());
+    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64, colorDeCorrespondencia());
 
     // Desplaza la salida hasta la primera linea resaltada; el foco sigue en la entrada.
     if (!mapeo->lineasDestinoAArch64.empty()) {
