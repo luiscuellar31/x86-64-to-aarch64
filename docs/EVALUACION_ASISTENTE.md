@@ -217,7 +217,7 @@ El razonamiento es una opción de la consulta y del arranque del servicio, no ot
 | Sin razonamiento | Responde en unos 8 segundos. | Cuatro respuestas correctas menos tras la revisión; un dato mal copiado. |
 | Razonamiento acotado a 512 tokens | El mejor resultado medido, sin datos mal copiados. | Unos 31 segundos por respuesta, y el texto no empieza a aparecer hasta que el modelo termina de razonar. |
 
-El razonamiento libre queda descartado. Entre los otros dos modos, el que se use por defecto se decide al integrar el asistente en la ventana, donde podrá valorarse la espera con la respuesta a la vista.
+El razonamiento libre queda descartado. El modo por defecto es sin razonamiento: en una herramienta de consulta, esperar medio minuto sin ver texto pesa más que cuatro respuestas de cincuenta, una diferencia que además queda cerca de lo que esta medición puede distinguir. El razonamiento acotado a 512 tokens queda como modo opcional para quien prefiera esperar a cambio de una respuesta más cuidada.
 
 El archivo medido es `Qwen3.5-4B-Q4_K_M.gguf`, de 2 740 937 888 bytes, con SHA-256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`.
 
