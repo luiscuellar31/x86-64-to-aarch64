@@ -15,6 +15,10 @@ inline const std::string kRespuestaPideAclaracion =
 // preguntas de evaluacion.
 inline const size_t kFragmentosPorConsulta = 5;
 
+// Tokens que el modelo puede dedicar a razonar antes de responder, cuando se le pide que razone.
+// Sin esta cota, el modelo elegido agota el limite de salida razonando y no llega a responder.
+inline const int kTokensDeRazonamiento = 512;
+
 /**
  * @brief Los dos mensajes que recibe el modelo en una consulta.
  */

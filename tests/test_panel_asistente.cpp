@@ -3,6 +3,7 @@
 #include "panel_asistente.hpp"
 #include "traductor.hpp"
 #include <QApplication>
+#include <QCheckBox>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -52,9 +53,12 @@ public:
     }
 
     // Texto del modelo en la forma en que lo entrega el servicio: un evento por cada pocas letras,
-    // como si fueran los tokens que el modelo va generando.
-    void responderConElTexto(const QString& textoDelModelo) {
+    // como si fueran los tokens que el modelo va generando. El razonamiento, si lo hay, va antes.
+    void responderConElTexto(const QString& textoDelModelo, const QString& razonamiento = QString()) {
         flujoDeLaRespuesta = evento("role", "assistant");
+        for (qsizetype inicio = 0; inicio < razonamiento.size(); inicio += 7) {
+            flujoDeLaRespuesta += evento("reasoning_content", razonamiento.mid(inicio, 7));
+        }
         for (qsizetype inicio = 0; inicio < textoDelModelo.size(); inicio += 7) {
             flujoDeLaRespuesta += evento("content", textoDelModelo.mid(inicio, 7));
         }
@@ -177,6 +181,7 @@ struct ControlesDelPanel {
     QLineEdit* pregunta;
     QPushButton* botonPreguntar;
     QPushButton* botonCancelar;
+    QCheckBox* razonar;
     QLabel* contexto;
     QLabel* estado;
     QPlainTextEdit* respuesta;
@@ -185,10 +190,11 @@ struct ControlesDelPanel {
         pregunta = panel.findChild<QLineEdit*>("preguntaAlAsistente");
         botonPreguntar = panel.findChild<QPushButton*>("botonPreguntar");
         botonCancelar = panel.findChild<QPushButton*>("botonCancelar");
+        razonar = panel.findChild<QCheckBox*>("razonarAntesDeResponder");
         contexto = panel.findChild<QLabel*>("contextoDelAsistente");
         estado = panel.findChild<QLabel*>("estadoDelAsistente");
         respuesta = panel.findChild<QPlainTextEdit*>("respuestaDelAsistente");
-        assert(pregunta && botonPreguntar && botonCancelar && contexto && estado && respuesta);
+        assert(pregunta && botonPreguntar && botonCancelar && razonar && contexto && estado && respuesta);
     }
 
     // Escribe la pregunta, la envia y espera a que el panel termine de atenderla.
@@ -237,6 +243,7 @@ void probarPreguntaConRespuesta() {
     assert(mensaje.contains("¿Cuánto espacio reserva un push?"));
     assert(consulta["chat_template_kwargs"].toObject()["enable_thinking"].isBool());
     assert(!consulta["chat_template_kwargs"].toObject()["enable_thinking"].toBool());
+    assert(!consulta.contains("thinking_budget_tokens"));
     assert(consulta["temperature"].toInt(-1) == 0);
     assert(consulta["stream"].toBool());
 
@@ -349,6 +356,55 @@ void probarCancelacion() {
     controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
     assert(controles.respuesta->toPlainText().startsWith("Cada push reserva 16 bytes en la pila."));
     assert(controles.estado->text().contains("Respuesta del modelo local"));
+}
+
+void probarRazonamientoOpcional() {
+    std::cout << "[Test] Probando la respuesta con razonamiento previo...\n";
+    ServicioFalso servicio;
+    servicio.responderConElTexto("Cada push reserva 16 bytes.\nFuentes: [1]",
+                                 "Thinking Process: the user asks about push, fragment 1 says 16 bytes.");
+    servicio.bytesPorTrozo = 90;
+    servicio.pausaEntreTrozosMs = 15;
+    PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), 5000);
+    ControlesDelPanel controles(panel);
+    // Sin marcar la casilla, el modelo responde sin razonar.
+    assert(!controles.razonar->isChecked());
+
+    controles.razonar->setChecked(true);
+    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
+    controles.botonPreguntar->click();
+
+    // Mientras razona, el panel lo indica y todavia no muestra nada.
+    assert(esperarHasta([&controles]() { return controles.estado->text().contains("razonando"); }));
+    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
+
+    // La consulta pide razonar con una cota, y el razonamiento no forma parte de la respuesta.
+    QJsonObject consulta = QJsonDocument::fromJson(servicio.ultimaConsultaRecibida).object();
+    assert(consulta["chat_template_kwargs"].toObject()["enable_thinking"].toBool());
+    assert(consulta["thinking_budget_tokens"].toInt() == kTokensDeRazonamiento);
+    assert(controles.respuesta->toPlainText().startsWith("Cada push reserva 16 bytes.\nFuentes: [1]\n\nFragmentos"));
+    assert(!controles.respuesta->toPlainText().contains("Thinking"));
+    assert(controles.estado->text().contains("Respuesta del modelo local"));
+
+    // Si el modelo gasta todo el limite de salida razonando, no hay respuesta que mostrar.
+    servicio.responderConElTexto("", "Thinking Process: this goes on and on without reaching an answer.");
+    controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
+    assert(controles.estado->text().contains("agotó el límite de salida razonando"));
+    assert(controles.respuesta->toPlainText().isEmpty());
+
+    // Ese aviso no se arrastra a la consulta siguiente, que falla por otro motivo.
+    servicio.flujoDeLaRespuesta = "{\"sin\":\"eventos\"}";
+    controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
+    assert(controles.estado->text().contains("no con una respuesta del modelo"));
+
+    // Al desmarcar la casilla, la consulta vuelve a pedir que no razone.
+    controles.razonar->setChecked(false);
+    servicio.responderConElTexto("Cada push reserva 16 bytes.\nFuentes: [1]");
+    controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
+    consulta = QJsonDocument::fromJson(servicio.ultimaConsultaRecibida).object();
+    assert(!consulta["chat_template_kwargs"].toObject()["enable_thinking"].toBool());
+    assert(!consulta.contains("thinking_budget_tokens"));
 }
 
 void probarPreguntaSobreUnaLinea() {
@@ -501,6 +557,7 @@ int main(int argc, char* argv[]) {
     probarPreguntaConRespuesta();
     probarTextoProgresivo();
     probarCancelacion();
+    probarRazonamientoOpcional();
     probarPreguntaSobreUnaLinea();
     probarPreguntaSinMaterial();
     probarFallosDelServicio();

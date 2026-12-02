@@ -1,6 +1,7 @@
 #include "panel_asistente.hpp"
 #include "base_conocimiento.hpp"
 #include "contexto_de_linea.hpp"
+#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -27,7 +28,7 @@ static const char* kTextoSinLinea =
     "Pregunta general. Para preguntar por una línea, coloca el cursor en una línea traducida o con error.";
 
 // Cuerpo de la consulta en el formato de conversacion de llama-server.
-static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta) {
+static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta, bool conRazonamiento) {
     QJsonObject mensajeDeSistema;
     mensajeDeSistema["role"] = "system";
     mensajeDeSistema["content"] = QString::fromStdString(consulta.instrucciones);
@@ -40,7 +41,7 @@ static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta) {
 
     // El modelo elegido razona si no se le indica lo contrario, y razonando tarda varias veces mas.
     QJsonObject opcionesDeLaPlantilla;
-    opcionesDeLaPlantilla["enable_thinking"] = false;
+    opcionesDeLaPlantilla["enable_thinking"] = conRazonamiento;
 
     QJsonObject cuerpo;
     cuerpo["messages"] = mensajes;
@@ -49,22 +50,26 @@ static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta) {
     cuerpo["seed"] = 1;
     cuerpo["max_tokens"] = kMaximoDeTokens;
     cuerpo["chat_template_kwargs"] = opcionesDeLaPlantilla;
+    if (conRazonamiento) {
+        cuerpo["thinking_budget_tokens"] = kTokensDeRazonamiento;
+    }
     // El servicio envia la respuesta por partes, segun la genera, en vez de esperar a tenerla entera.
     cuerpo["stream"] = true;
     return QJsonDocument(cuerpo).toJson(QJsonDocument::Compact);
 }
 
-// Texto nuevo que trae un evento del servicio. Vacio si la linea no es un evento con texto:
-// el servicio tambien envia lineas en blanco, el aviso final "[DONE]" y eventos sin contenido.
-static QString extraerTextoDelEvento(const QByteArray& linea) {
+// Lo nuevo que trae un evento del servicio: texto de la respuesta en "content" o del razonamiento
+// previo en "reasoning_content". Vacio si la linea no es un evento con novedades: el servicio
+// tambien envia lineas en blanco y el aviso final "[DONE]".
+static QJsonObject extraerNovedadDelEvento(const QByteArray& linea) {
     if (!linea.startsWith("data: ")) {
-        return QString();
+        return QJsonObject();
     }
     QJsonArray opciones = QJsonDocument::fromJson(linea.mid(6)).object()["choices"].toArray();
     if (opciones.isEmpty()) {
-        return QString();
+        return QJsonObject();
     }
-    return opciones[0].toObject()["delta"].toObject()["content"].toString();
+    return opciones[0].toObject()["delta"].toObject();
 }
 
 // Lista numerada de lo que recibio el modelo, con los mismos numeros que usa su linea de fuentes.
@@ -118,6 +123,9 @@ void PanelAsistente::crearControles() {
     contexto->setObjectName("contextoDelAsistente");
     contexto->setWordWrap(true);
 
+    razonar = new QCheckBox("&Razonar antes de responder (más lento)", this);
+    razonar->setObjectName("razonarAntesDeResponder");
+
     estado = new QLabel(
         QString("Responde con la documentación del proyecto y un modelo local en %1.")
             .arg(direccionDelServicio), this);
@@ -141,6 +149,7 @@ void PanelAsistente::crearControles() {
     layout->addWidget(etiquetaPregunta);
     layout->addLayout(filaDePregunta);
     layout->addWidget(contexto);
+    layout->addWidget(razonar);
     layout->addWidget(respuesta);
     layout->addWidget(estado);
 
@@ -181,6 +190,7 @@ void PanelAsistente::preguntar() {
 
     consultaEnCurso = prepararConsulta(*recuperador, textoDeLaPregunta.toStdString(), descripcionDeLaLinea);
     lineaDeLaConsultaEnCurso = lineaSeleccionada;
+    consultaConRazonamiento = razonar->isChecked();
     respuesta->clear();
 
     if (!consultaEnCurso.hayMaterial) {
@@ -244,12 +254,14 @@ void PanelAsistente::enviarConsulta() {
     bytesSinProcesar.clear();
     textoDelModelo.clear();
     caracteresMostrados = 0;
+    recibioRazonamiento = false;
 
     QNetworkRequest solicitud(QUrl("http://" + direccionDelServicio + "/v1/chat/completions"));
     solicitud.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     // Limite de inactividad: se cuenta desde lo ultimo que envio el servicio, no desde el envio de la consulta.
     solicitud.setTransferTimeout(tiempoMaximoSinRespuestaMs);
-    QNetworkReply* respuestaHttp = red->post(solicitud, componerCuerpoDeLaConsulta(consultaEnCurso.consulta));
+    QNetworkReply* respuestaHttp = red->post(solicitud,
+        componerCuerpoDeLaConsulta(consultaEnCurso.consulta, consultaConRazonamiento));
     solicitudEnCurso = respuestaHttp;
     connect(respuestaHttp, &QNetworkReply::readyRead, this, [this, respuestaHttp]() {
         leerParteDeLaRespuesta(respuestaHttp);
@@ -273,7 +285,13 @@ void PanelAsistente::leerParteDeLaRespuesta(QNetworkReply* respuestaHttp) {
 }
 
 void PanelAsistente::procesarEvento(const QByteArray& linea) {
-    textoDelModelo += extraerTextoDelEvento(linea);
+    QJsonObject novedad = extraerNovedadDelEvento(linea);
+    textoDelModelo += novedad["content"].toString();
+    // El razonamiento no se muestra: solo se avisa de que el modelo esta en ello.
+    if (!recibioRazonamiento && !novedad["reasoning_content"].toString().isEmpty()) {
+        recibioRazonamiento = true;
+        estado->setText("El modelo local está razonando antes de responder…");
+    }
 }
 
 void PanelAsistente::mostrarTextoRecibido() {
@@ -311,6 +329,11 @@ void PanelAsistente::atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp) {
     leerParteDeLaRespuesta(respuestaHttp);
     procesarEvento(bytesSinProcesar);
     mostrarTextoRecibido();
+    if (caracteresMostrados == 0 && recibioRazonamiento) {
+        fallarConsulta("El modelo agotó el límite de salida razonando y no llegó a responder. "
+                       "Pregunta de nuevo sin razonamiento.");
+        return;
+    }
     if (caracteresMostrados == 0) {
         fallarConsulta("El servicio contestó, pero no con una respuesta del modelo.");
         return;

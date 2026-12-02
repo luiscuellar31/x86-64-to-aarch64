@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QNetworkAccessManager;
@@ -32,6 +33,7 @@ inline constexpr int kTiempoMaximoSinRespuestaMs = 60000;
  * equipo. No interviene en la traduccion, y si el servicio no responde lo indica sin afectar
  * al resto de la ventana. Cada pregunta es independiente: no hay historial de conversacion.
  * La respuesta se muestra segun la escribe el modelo, y la consulta puede cancelarse mientras dura.
+ * Por defecto el modelo responde sin razonar; puede pedirsele que razone antes, con una cota.
  */
 class PanelAsistente : public QWidget {
 public:
@@ -51,6 +53,7 @@ private:
     QLineEdit* pregunta;
     QPushButton* botonPreguntar;
     QPushButton* botonCancelar;
+    QCheckBox* razonar;
     QLabel* contexto;
     QLabel* estado;
     QPlainTextEdit* respuesta;
@@ -69,6 +72,7 @@ private:
     // puede moverse mientras el modelo responde.
     ConsultaPreparada consultaEnCurso;
     int lineaDeLaConsultaEnCurso = 0;
+    bool consultaConRazonamiento = false;
 
     // Solicitud al servicio que esta pendiente, para poder cancelarla. Nula si no hay consulta en curso.
     QNetworkReply* solicitudEnCurso = nullptr;
@@ -78,6 +82,7 @@ private:
     QByteArray bytesSinProcesar; // Final de la ultima lectura, a falta del salto de linea que cierra el evento
     QString textoDelModelo;
     qsizetype caracteresMostrados = 0;
+    bool recibioRazonamiento = false;
 
     void crearControles();
     void cargarDocumentacion(const std::filesystem::path& raizDelProyecto);

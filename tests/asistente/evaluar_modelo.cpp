@@ -64,8 +64,12 @@ static RespuestaMedida consultarAlModelo(QNetworkAccessManager& red, const QStri
     cuerpo["max_tokens"] = kMaximoDeTokens;
     if (razonamiento != "modelo") {
         QJsonObject opcionesDeLaPlantilla;
-        opcionesDeLaPlantilla["enable_thinking"] = (razonamiento == "si");
+        opcionesDeLaPlantilla["enable_thinking"] = (razonamiento != "no");
         cuerpo["chat_template_kwargs"] = opcionesDeLaPlantilla;
+    }
+    if (razonamiento == "acotado") {
+        // Igual que la ventana cuando se le pide razonar.
+        cuerpo["thinking_budget_tokens"] = kTokensDeRazonamiento;
     }
 
     QNetworkRequest solicitud(QUrl(urlDelServicio + "/v1/chat/completions"));
@@ -284,14 +288,15 @@ int main(int argc, char* argv[]) {
     if (argc != 4) {
         std::cerr << "Uso: evaluar_modelo <raiz_del_proyecto> <url_del_servicio> <razonamiento>\n"
                   << "  url_del_servicio: por ejemplo http://127.0.0.1:9931\n"
-                  << "  razonamiento: si, no, o modelo para dejar el comportamiento propio del modelo\n";
+                  << "  razonamiento: no, acotado (razona con una cota de tokens), si (razona sin cota),\n"
+                  << "                o modelo para dejar el comportamiento propio del modelo\n";
         return 2;
     }
     std::filesystem::path raiz = argv[1];
     QString urlDelServicio = QString::fromLocal8Bit(argv[2]);
     std::string razonamiento = argv[3];
-    if (razonamiento != "si" && razonamiento != "no" && razonamiento != "modelo") {
-        std::cerr << "Error: el razonamiento debe ser si, no o modelo\n";
+    if (razonamiento != "no" && razonamiento != "acotado" && razonamiento != "si" && razonamiento != "modelo") {
+        std::cerr << "Error: el razonamiento debe ser no, acotado, si o modelo\n";
         return 2;
     }
 
