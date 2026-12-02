@@ -548,6 +548,7 @@ void probarDocumentacionIlegible() {
     ControlesDelPanel controles(panel);
 
     assert(controles.estado->text().contains("no se pudo leer la documentación"));
+    assert(controles.estado->text().contains("--docs"));
     assert(!controles.pregunta->isEnabled() && !controles.botonPreguntar->isEnabled());
 }
 

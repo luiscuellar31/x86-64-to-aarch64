@@ -18,8 +18,6 @@ class QNetworkReply;
 class QPlainTextEdit;
 class QPushButton;
 
-// Puerto en el que llama-server escucha si no se le indica otro.
-inline constexpr int kPuertoPorDefectoDelServicio = 9931;
 // Tiempo maximo que el servicio puede pasar sin enviar nada antes de que la consulta se cancele.
 // Lo mas largo es la espera inicial, mientras el modelo lee la consulta: unos segundos.
 inline constexpr int kTiempoMaximoSinRespuestaMs = 60000;

@@ -1,36 +1,36 @@
-#include "panel_asistente.hpp"
+#include "opciones_ventana.hpp"
 #include "ventana_traductor.hpp"
 #include <QApplication>
-#include <QCommandLineOption>
-#include <QCommandLineParser>
 #include <filesystem>
 #include <iostream>
+#include <string>
+#include <vector>
 
 int main(int argc, char* argv[]) {
     QApplication aplicacion(argc, argv);
 
-    QCommandLineParser opciones;
-    opciones.setApplicationDescription("Traductor didáctico de x86-64 a AArch64, con un asistente local.");
-    opciones.addHelpOption();
-    QCommandLineOption opcionDocumentacion("documentacion",
-        "Carpeta del proyecto cuya documentación consulta el asistente (contiene docs/conocimiento/INDICE.md).",
-        "carpeta", RAIZ_PROYECTO);
-    QCommandLineOption opcionPuerto("puerto",
-        "Puerto de 127.0.0.1 donde escucha el servicio del modelo.",
-        "numero", QString::number(kPuertoPorDefectoDelServicio));
-    opciones.addOption(opcionDocumentacion);
-    opciones.addOption(opcionPuerto);
-    opciones.process(aplicacion);
-
-    bool puertoEsNumero = false;
-    int puertoDelAsistente = opciones.value(opcionPuerto).toInt(&puertoEsNumero);
-    if (!puertoEsNumero || puertoDelAsistente < 1 || puertoDelAsistente > 65535) {
-        std::cerr << "Error: el puerto debe ser un número entre 1 y 65535\n";
-        return 2;
+    // QApplication ya retiro las opciones propias de Qt. El primer argumento es el nombre del programa.
+    std::vector<std::string> argumentos;
+    QStringList argumentosRecibidos = aplicacion.arguments();
+    for (qsizetype indice = 1; indice < argumentosRecibidos.size(); ++indice) {
+        argumentos.push_back(argumentosRecibidos[indice].toStdString());
     }
-    std::filesystem::path raizDelProyecto = opciones.value(opcionDocumentacion).toStdString();
 
-    VentanaTraductor ventana(raizDelProyecto, puertoDelAsistente);
+    ResultadoDeOpcionesDeLaVentana analisis = analizarOpcionesDeLaVentana(argumentos);
+    if (!analisis.exito) {
+        std::cerr << analisis.mensajeError << "\n";
+        return 1;
+    }
+    if (analisis.opciones.mostrarAyuda) {
+        mostrarAyudaDeLaVentana(std::cout);
+        return 0;
+    }
+
+    std::filesystem::path carpetaDelEjecutable = QCoreApplication::applicationDirPath().toStdString();
+    std::filesystem::path raizDelProyecto = elegirCarpetaDeLaDocumentacion(
+        analisis.opciones.carpetaDeLaDocumentacion, carpetaDelEjecutable, RAIZ_PROYECTO);
+
+    VentanaTraductor ventana(raizDelProyecto, analisis.opciones.puertoDelAsistente);
     ventana.show();
     return aplicacion.exec();
 }

@@ -165,7 +165,8 @@ void PanelAsistente::cargarDocumentacion(const std::filesystem::path& raizDelPro
         // Sin documentacion no hay con que responder; el resto de la ventana no depende de ella.
         pregunta->setEnabled(false);
         botonPreguntar->setEnabled(false);
-        estado->setText(QString("El asistente no está disponible: no se pudo leer la documentación. %1")
+        estado->setText(QString("El asistente no está disponible: no se pudo leer la documentación (%1). "
+                                "Indica la carpeta del proyecto con --docs al iniciar la ventana.")
             .arg(QString::fromStdString(error.what())));
     }
 }

@@ -234,7 +234,11 @@ if(CONSTRUIR_GUI)
     find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 
     # La ventana y el panel del asistente, compartidos por la aplicacion y sus pruebas.
-    add_library(ventana_grafica STATIC src/gui/ventana_traductor.cpp src/gui/panel_asistente.cpp)
+    add_library(ventana_grafica STATIC
+        src/gui/opciones_ventana.cpp
+        src/gui/panel_asistente.cpp
+        src/gui/ventana_traductor.cpp
+    )
     target_include_directories(ventana_grafica PUBLIC src/gui)
     target_link_libraries(ventana_grafica PUBLIC asistente Qt6::Widgets Qt6::Network)
 
@@ -262,6 +266,7 @@ if(CONSTRUIR_GUI)
         "${CMAKE_CURRENT_BINARY_DIR}/ventana_traductor.png")
     # El panel del asistente se prueba contra un servicio falso: no necesita ningun modelo.
     agregar_prueba_grafica(test_panel_asistente TestPanelAsistente)
+    agregar_prueba_grafica(test_opciones_ventana TestOpcionesVentana)
 
     # Pasa las preguntas de evaluacion por un modelo servido en el equipo. Usa la red de Qt
     # para consultar al servicio, igual que la ventana.
