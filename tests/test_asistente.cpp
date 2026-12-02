@@ -149,15 +149,18 @@ static void comprobarRespaldoDocumental(const PreguntaDeEvaluacion& pregunta, co
     }
 }
 
-// Los datos esperados deben estar en lo que el traductor produce para la linea del programa.
-static void comprobarRespaldoDelTraductor(const PreguntaDeEvaluacion& pregunta) {
+// El programa debe dar al modelo una linea seleccionada: el texto que el traductor produce para ella.
+static std::string comprobarLineaDelPrograma(const PreguntaDeEvaluacion& pregunta) {
     exigir(!pregunta.programa.empty() && pregunta.linea >= 1, pregunta, "no indica programa y linea");
     ResultadoTraduccion resultado = Traductor::traducir(pregunta.programa);
-
-    // Es el mismo texto que el modelo recibe como linea seleccionada.
     std::string producidoPorElTraductor = describirLineaTraducida(resultado, pregunta.linea);
-
     exigir(!producidoPorElTraductor.empty(), pregunta, "el traductor no produce nada para esa linea");
+    return producidoPorElTraductor;
+}
+
+// Los datos esperados deben estar en lo que el traductor produce para la linea del programa.
+static void comprobarRespaldoDelTraductor(const PreguntaDeEvaluacion& pregunta) {
+    std::string producidoPorElTraductor = comprobarLineaDelPrograma(pregunta);
     exigir(!pregunta.datos.empty(), pregunta, "no indica ningun dato esperado");
     for (const std::string& dato : pregunta.datos) {
         exigir(mencionaElTermino(producidoPorElTraductor, dato), pregunta,
@@ -207,6 +210,11 @@ void probarPreguntasDeEvaluacion() {
             exigir(pregunta.esperado == "responder", pregunta, "debe esperarse una respuesta");
             exigir(!tieneFuente, pregunta, "su respaldo es el traductor, no una seccion");
             comprobarRespaldoDelTraductor(pregunta);
+        } else if (pregunta.categoria == "G") {
+            // Se pregunta mirando una linea, pero la respuesta esta en una seccion de la base.
+            exigir(pregunta.esperado == "responder", pregunta, "debe esperarse una respuesta");
+            comprobarRespaldoDocumental(pregunta, base);
+            comprobarLineaDelPrograma(pregunta);
         } else if (pregunta.categoria == "D") {
             exigir(pregunta.esperado == "aclarar", pregunta, "debe esperarse una peticion de aclaracion");
             exigir(!tieneFuente && !tienePrograma && pregunta.datos.empty(), pregunta,
@@ -228,14 +236,15 @@ void probarPreguntasDeEvaluacion() {
     }
     assert(preguntasConFallos == 0);
 
-    // El conjunto cubre las seis categorias con un minimo de preguntas cada una.
-    assert(preguntas.size() >= 30 && preguntas.size() <= 50);
+    // El conjunto cubre las siete categorias con un minimo de preguntas cada una.
+    assert(preguntas.size() >= 30 && preguntas.size() <= 60);
     assert(preguntasPorCategoria["A"] >= 10);
     assert(preguntasPorCategoria["B"] >= 8);
     assert(preguntasPorCategoria["C"] >= 8);
     assert(preguntasPorCategoria["D"] >= 4);
     assert(preguntasPorCategoria["E"] >= 4);
     assert(preguntasPorCategoria["F"] >= 4);
+    assert(preguntasPorCategoria["G"] >= 8);
 
     std::cout << "  -> " << preguntas.size() << " preguntas con respaldo comprobado.\n";
 }
@@ -345,10 +354,10 @@ void probarEmpatesDeLaBusqueda() {
 }
 
 // De las preguntas que citan una seccion, cuantas debe resolver la busqueda como minimo.
-// Son los valores medidos con kFragmentosPorConsulta fragmentos por pregunta: si un cambio en la
-// busqueda o en los documentos los baja, hay que revisarlo.
-static const int kMinimoConLaSeccionCitada = 17;
-static const int kMinimoConLosDatosEsperados = 23;
+// Son los valores medidos con los fragmentos que el asistente envia al modelo: si un cambio en
+// la busqueda o en los documentos los baja, hay que revisarlo.
+static const int kMinimoConLaSeccionCitada = 26;
+static const int kMinimoConLosDatosEsperados = 32;
 
 void probarBusquedaConLasPreguntasDeEvaluacion() {
     std::cout << "[Test] Probando la busqueda con las preguntas de evaluacion...\n";
@@ -361,25 +370,26 @@ void probarBusquedaConLasPreguntasDeEvaluacion() {
     int conLaSeccionCitada = 0;
     int conLosDatosEsperados = 0;
     for (const PreguntaDeEvaluacion& pregunta : preguntas) {
-        ResultadoDeBusqueda resultado = recuperador.buscar(pregunta.pregunta, kFragmentosPorConsulta);
-        assert(resultado.fragmentos.size() <= kFragmentosPorConsulta);
+        std::vector<FragmentoRecuperado> fragmentos = fragmentosParaLaPregunta(recuperador, pregunta);
+        assert(fragmentos.size() <= kFragmentosPorConsulta);
 
         if (!pregunta.seccion.empty()) {
             preguntasConSeccion++;
             // Una pregunta con respuesta en la base nunca se queda sin fragmentos.
-            if (resultado.fragmentos.empty()) {
+            if (fragmentos.empty()) {
                 std::cout << "  [" << pregunta.id << "] la busqueda no devuelve ningun fragmento\n";
             }
-            assert(!resultado.fragmentos.empty());
-            if (posicionDeLaSeccionCitada(pregunta, resultado) > 0) {
+            assert(!fragmentos.empty());
+            if (posicionDeLaSeccionCitada(pregunta, fragmentos) > 0) {
                 conLaSeccionCitada++;
             }
-            if (losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosPorConsulta)) {
+            if (losPrimerosContienenLosDatos(pregunta, fragmentos, kFragmentosPorConsulta)) {
                 conLosDatosEsperados++;
             }
         }
 
         // El termino que deja sin respuesta a una pregunta figura entre los desconocidos.
+        ResultadoDeBusqueda resultado = recuperador.buscar(pregunta.pregunta, kFragmentosPorConsulta);
         for (const std::string& ausente : pregunta.ausentes) {
             for (const std::string& termino : extraerTerminos(ausente)) {
                 bool informado = false;
@@ -397,7 +407,7 @@ void probarBusquedaConLasPreguntasDeEvaluacion() {
     }
 
     std::cout << "  -> De " << preguntasConSeccion << " preguntas con seccion citada, " << conLaSeccionCitada
-              << " la recuperan y " << conLosDatosEsperados << " reciben los datos esperados, con "
+              << " la reciben y " << conLosDatosEsperados << " reciben los datos esperados, con "
               << kFragmentosPorConsulta << " fragmentos.\n";
     assert(conLaSeccionCitada >= kMinimoConLaSeccionCitada);
     assert(conLosDatosEsperados >= kMinimoConLosDatosEsperados);
@@ -504,6 +514,88 @@ void probarPreparacionDeLaConsulta() {
     assert(preparada.fragmentos.size() == kFragmentosPorConsulta);
 }
 
+static bool figuraElDocumento(const ConsultaPreparada& preparada, const std::string& documento) {
+    for (const FragmentoRecuperado& recuperado : preparada.fragmentos) {
+        if (recuperado.fragmento.documento == documento) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void probarQueLaLineaNoTapaLaPregunta() {
+    std::cout << "[Test] Probando que la linea seleccionada no decide sola los fragmentos...\n";
+
+    // Seis secciones hablan de la regla de la linea y una sola de lo que se pregunta.
+    std::vector<Fragmento> base;
+    for (int numero = 1; numero <= 6; ++numero) {
+        std::string titulo = "Suma " + std::to_string(numero);
+        base.push_back({"docs/REGLAS.md", titulo, "Reglas > " + titulo,
+                        "La regla ARITH_ADD_REG emite add con tres operandos para la suma de registros."});
+    }
+    base.push_back({"docs/FLAGS.md", "Banderas", "Flags > Banderas", "Las banderas quedan como estaban."});
+    // En una base real casi ninguna seccion habla de la regla: por eso sus palabras pesan tanto.
+    for (int numero = 1; numero <= 20; ++numero) {
+        std::string titulo = "Otro tema " + std::to_string(numero);
+        base.push_back({"docs/OTROS.md", titulo, "Otros > " + titulo, "Un asunto distinto del consultado."});
+    }
+    Recuperador recuperador(base);
+
+    std::string linea = "Instrucción x86-64 de la línea 1:\nadd rax, rbx\nTraducción AArch64:\nadd x0, x0, x19\n"
+                        "Regla aplicada: ARITH_ADD_REG\nExplicación de la regla: suma de registros con tres operandos\n";
+    ConsultaPreparada preparada = prepararConsulta(recuperador, "¿Cambian las banderas?", linea);
+    assert(preparada.fragmentos.size() == kFragmentosPorConsulta);
+
+    // Los primeros salen de la pregunta junto con la linea: son los de su regla.
+    for (size_t indice = 0; indice < kFragmentosDeLaPreguntaConLaLinea; ++indice) {
+        assert(preparada.fragmentos[indice].fragmento.documento == "docs/REGLAS.md");
+    }
+    // El siguiente es el que responde a la pregunta, aunque la linea puntue mas en otros seis.
+    assert(preparada.fragmentos[kFragmentosDeLaPreguntaConLaLinea].fragmento.documento == "docs/FLAGS.md");
+
+    // Las dos busquedas pueden coincidir en un fragmento: no se envia dos veces.
+    for (size_t primero = 0; primero < preparada.fragmentos.size(); ++primero) {
+        for (size_t segundo = primero + 1; segundo < preparada.fragmentos.size(); ++segundo) {
+            assert(preparada.fragmentos[primero].fragmento.ruta != preparada.fragmentos[segundo].fragmento.ruta);
+        }
+    }
+
+    // Sin linea no cambia nada: solo cuenta la pregunta.
+    preparada = prepararConsulta(recuperador, "¿Cambian las banderas?", "");
+    assert(preparada.fragmentos.size() == 1);
+    assert(preparada.fragmentos[0].fragmento.documento == "docs/FLAGS.md");
+}
+
+void probarPreguntaQueNombraUnRegistro() {
+    std::cout << "[Test] Probando la busqueda de una pregunta que nombra un registro...\n";
+
+    // Los ejemplos repiten x0 muchas veces; la seccion que lo explica lo nombra una sola.
+    std::vector<Fragmento> base;
+    for (int numero = 1; numero <= 5; ++numero) {
+        std::string titulo = "Ejemplo " + std::to_string(numero);
+        base.push_back({"docs/EJEMPLOS.md", titulo, "Ejemplos > " + titulo, "mov x0, x0 y add x0, x0, x0 y bl final"});
+    }
+    base.push_back({"docs/REGISTROS.md", "Tabla", "Registros > Tabla",
+                    "El valor de retorno de rax queda en x0, igual que en la convención de llamada de AArch64."});
+    Recuperador recuperador(base);
+
+    // Quien pregunta por un registro no escribe la palabra "registro": la busqueda la incluye.
+    ConsultaPreparada preparada = prepararConsulta(recuperador, "¿Por qué x0?", "");
+    assert(preparada.fragmentos.size() == kFragmentosPorConsulta);
+    assert(preparada.fragmentos[0].fragmento.documento == "docs/REGISTROS.md");
+    preparada = prepararConsulta(recuperador, "¿Dónde queda RAX?", "");
+    assert(preparada.fragmentos[0].fragmento.documento == "docs/REGISTROS.md");
+
+    // "bl" es un subregistro de x86-64, pero tambien una instruccion de AArch64: no cuenta como registro.
+    preparada = prepararConsulta(recuperador, "¿Qué hace bl?", "");
+    assert(!preparada.fragmentos.empty());
+    assert(!figuraElDocumento(preparada, "docs/REGISTROS.md"));
+
+    // La palabra añadida solo sirve para buscar: no basta para que una pregunta ajena tenga material.
+    preparada = prepararConsulta(Recuperador({base[5]}), "¿Quién ganó el mundial?", "");
+    assert(!preparada.hayMaterial);
+}
+
 void probarCalificacionDeRespuestas() {
     std::cout << "[Test] Probando el criterio que califica las respuestas de un modelo...\n";
 
@@ -549,6 +641,8 @@ int main() {
     probarDescripcionDeLaLinea();
     probarComposicionDeLaConsulta();
     probarPreparacionDeLaConsulta();
+    probarQueLaLineaNoTapaLaPregunta();
+    probarPreguntaQueNombraUnRegistro();
     probarCalificacionDeRespuestas();
     std::cout << "Todas las pruebas del asistente pasaron con exito.\n";
     return 0;

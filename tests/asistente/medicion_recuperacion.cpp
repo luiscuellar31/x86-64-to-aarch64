@@ -1,9 +1,22 @@
 #include "medicion_recuperacion.hpp"
-#include <string>
+#include "compositor_consulta.hpp"
+#include "contexto_de_linea.hpp"
+#include "traductor.hpp"
 
-size_t posicionDeLaSeccionCitada(const PreguntaDeEvaluacion& pregunta, const ResultadoDeBusqueda& resultado) {
-    for (size_t indice = 0; indice < resultado.fragmentos.size(); ++indice) {
-        const Fragmento& fragmento = resultado.fragmentos[indice].fragmento;
+std::vector<FragmentoRecuperado> fragmentosParaLaPregunta(const Recuperador& recuperador,
+                                                          const PreguntaDeEvaluacion& pregunta) {
+    std::string lineaSeleccionada;
+    if (!pregunta.programa.empty()) {
+        ResultadoTraduccion resultado = Traductor::traducir(pregunta.programa);
+        lineaSeleccionada = describirLineaTraducida(resultado, pregunta.linea);
+    }
+    return prepararConsulta(recuperador, pregunta.pregunta, lineaSeleccionada).fragmentos;
+}
+
+size_t posicionDeLaSeccionCitada(const PreguntaDeEvaluacion& pregunta,
+                                 const std::vector<FragmentoRecuperado>& fragmentos) {
+    for (size_t indice = 0; indice < fragmentos.size(); ++indice) {
+        const Fragmento& fragmento = fragmentos[indice].fragmento;
         if (fragmento.documento == pregunta.documento && fragmento.titulo == pregunta.seccion) {
             return indice + 1;
         }
@@ -11,11 +24,11 @@ size_t posicionDeLaSeccionCitada(const PreguntaDeEvaluacion& pregunta, const Res
     return 0;
 }
 
-bool losPrimerosContienenLosDatos(const PreguntaDeEvaluacion& pregunta, const ResultadoDeBusqueda& resultado,
-                                  size_t cuantosFragmentos) {
+bool losPrimerosContienenLosDatos(const PreguntaDeEvaluacion& pregunta,
+                                  const std::vector<FragmentoRecuperado>& fragmentos, size_t cuantosFragmentos) {
     std::string textoReunido;
-    for (size_t indice = 0; indice < resultado.fragmentos.size() && indice < cuantosFragmentos; ++indice) {
-        const Fragmento& fragmento = resultado.fragmentos[indice].fragmento;
+    for (size_t indice = 0; indice < fragmentos.size() && indice < cuantosFragmentos; ++indice) {
+        const Fragmento& fragmento = fragmentos[indice].fragmento;
         textoReunido += fragmento.ruta + "\n" + fragmento.texto + "\n";
     }
     for (const std::string& dato : pregunta.datos) {

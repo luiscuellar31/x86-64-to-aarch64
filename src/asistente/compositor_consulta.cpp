@@ -1,4 +1,5 @@
 #include "compositor_consulta.hpp"
+#include "tabla_registros.hpp"
 
 static std::string instruccionesDelAsistente() {
     return "Eres el asistente didáctico de un traductor de ensamblador x86-64 a AArch64. "
@@ -46,16 +47,78 @@ ConsultaAlModelo componerConsulta(const std::string& pregunta, const std::string
     return consulta;
 }
 
+// Un registro x86-64 del subconjunto, o un registro general o el puntero de pila de AArch64.
+// Quedan fuera los subregistros y los registros vectoriales: nombres como "bl" o "di" son tambien
+// una instruccion o una palabra corriente.
+static bool nombraUnRegistro(const std::string& termino) {
+    if (esRegistroX86De64Bits(termino)) {
+        return true;
+    }
+    bool esGeneralDeAArch64 = termino[0] == 'x' && esNombreReservadoAArch64(termino);
+    return esGeneralDeAArch64 || termino == "sp";
+}
+
+// Texto con el que se busca una pregunta. Las secciones que explican los registros se titulan
+// con la palabra, en singular o en plural, y la busqueda no las unifica.
+static std::string textoDeBusquedaDeLaPregunta(const std::string& pregunta) {
+    for (const std::string& termino : extraerTerminos(pregunta)) {
+        if (nombraUnRegistro(termino)) {
+            return pregunta + "\nregistro registros";
+        }
+    }
+    return pregunta;
+}
+
+static bool esElMismoFragmento(const Fragmento& primero, const Fragmento& segundo) {
+    return primero.documento == segundo.documento && primero.ruta == segundo.ruta;
+}
+
+// Añade a la seleccion los candidatos que aun no figuran en ella, en su orden, hasta el maximo.
+static void agregarSinRepetir(std::vector<FragmentoRecuperado>& seleccion,
+                              const std::vector<FragmentoRecuperado>& candidatos, size_t maximo) {
+    for (const FragmentoRecuperado& candidato : candidatos) {
+        if (seleccion.size() >= maximo) {
+            return;
+        }
+        bool yaSeleccionado = false;
+        for (const FragmentoRecuperado& seleccionado : seleccion) {
+            if (esElMismoFragmento(seleccionado.fragmento, candidato.fragmento)) {
+                yaSeleccionado = true;
+            }
+        }
+        if (!yaSeleccionado) {
+            seleccion.push_back(candidato);
+        }
+    }
+}
+
+static std::vector<FragmentoRecuperado> buscarFragmentos(const Recuperador& recuperador, const std::string& pregunta,
+                                                         const std::string& lineaSeleccionada) {
+    std::string textoDeLaPregunta = textoDeBusquedaDeLaPregunta(pregunta);
+    std::vector<FragmentoRecuperado> deLaPregunta =
+        recuperador.buscar(textoDeLaPregunta, kFragmentosPorConsulta).fragmentos;
+    if (lineaSeleccionada.empty()) {
+        return deLaPregunta;
+    }
+
+    std::vector<FragmentoRecuperado> deLaPreguntaConLaLinea =
+        recuperador.buscar(textoDeLaPregunta + "\n" + lineaSeleccionada, kFragmentosPorConsulta).fragmentos;
+
+    std::vector<FragmentoRecuperado> seleccion;
+    agregarSinRepetir(seleccion, deLaPreguntaConLaLinea, kFragmentosDeLaPreguntaConLaLinea);
+    agregarSinRepetir(seleccion, deLaPregunta, kFragmentosPorConsulta);
+    // Una pregunta como "¿y esto por que?" no encuentra nada por si sola: completa la linea.
+    agregarSinRepetir(seleccion, deLaPreguntaConLaLinea, kFragmentosPorConsulta);
+    return seleccion;
+}
+
 ConsultaPreparada prepararConsulta(const Recuperador& recuperador, const std::string& pregunta,
                                    const std::string& lineaSeleccionada) {
-    std::string textoDeBusqueda = pregunta + "\n" + lineaSeleccionada;
-    ResultadoDeBusqueda busqueda = recuperador.buscar(textoDeBusqueda, kFragmentosPorConsulta);
-
     ConsultaPreparada preparada;
-    preparada.fragmentos = busqueda.fragmentos;
-    preparada.hayMaterial = !busqueda.fragmentos.empty() || !lineaSeleccionada.empty();
+    preparada.fragmentos = buscarFragmentos(recuperador, pregunta, lineaSeleccionada);
+    preparada.hayMaterial = !preparada.fragmentos.empty() || !lineaSeleccionada.empty();
     if (preparada.hayMaterial) {
-        preparada.consulta = componerConsulta(pregunta, lineaSeleccionada, busqueda.fragmentos);
+        preparada.consulta = componerConsulta(pregunta, lineaSeleccionada, preparada.fragmentos);
     }
     return preparada;
 }

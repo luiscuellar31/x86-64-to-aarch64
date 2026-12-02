@@ -11,7 +11,7 @@
 // Mide la busqueda con las preguntas de evaluacion y escribe un informe en Markdown:
 // una fila por pregunta y un resumen. No usa ningun modelo.
 
-// Hasta que posicion se busca la seccion citada.
+// Cuantos fragmentos se piden al mostrar que encuentra la busqueda para una pregunta sin respuesta.
 static const size_t kFragmentosConsiderados = 10;
 
 static size_t contarPalabras(const std::string& texto) {
@@ -27,11 +27,11 @@ static size_t contarPalabras(const std::string& texto) {
     return palabras;
 }
 
-// Tamaño del material que acompañaria a la pregunta.
-static size_t palabrasDeLosPrimeros(const ResultadoDeBusqueda& resultado, size_t cuantosFragmentos) {
+// Tamaño del material que acompaña a la pregunta.
+static size_t palabrasDeLosFragmentos(const std::vector<FragmentoRecuperado>& fragmentos) {
     size_t palabras = 0;
-    for (size_t indice = 0; indice < resultado.fragmentos.size() && indice < cuantosFragmentos; ++indice) {
-        palabras += contarPalabras(resultado.fragmentos[indice].fragmento.texto);
+    for (const FragmentoRecuperado& recuperado : fragmentos) {
+        palabras += contarPalabras(recuperado.fragmento.texto);
     }
     return palabras;
 }
@@ -57,12 +57,17 @@ static std::string siONo(bool valor) {
     return "no";
 }
 
-// Preguntas con respuesta en una seccion: ¿la encuentra la busqueda?
+// Preguntas con respuesta en una seccion: ¿figura entre los fragmentos que recibe el modelo?
+// Se informan por separado las que se hacen con una linea seleccionada y las que no.
 static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>& preguntas,
-                                        const Recuperador& recuperador) {
-    std::cout << "## Preguntas que citan una sección\n\n"
-              << "| Pregunta | Posición de la sección citada | Datos entre los " << kFragmentosPorConsulta
-              << " primeros | Términos desconocidos | Primer fragmento recuperado |\n"
+                                        const Recuperador& recuperador, bool conLineaSeleccionada) {
+    if (conLineaSeleccionada) {
+        std::cout << "## Preguntas que citan una sección, con una línea seleccionada\n\n";
+    } else {
+        std::cout << "## Preguntas que citan una sección, sin línea seleccionada\n\n";
+    }
+    std::cout << "| Pregunta | Posición de la sección citada | Datos en los fragmentos enviados "
+              << "| Términos desconocidos | Primer fragmento enviado |\n"
               << "| :--- | ---: | :--- | :--- | :--- |\n";
 
     size_t preguntasMedidas = 0;
@@ -76,13 +81,16 @@ static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>&
     size_t maximoDePalabras = 0;
 
     for (const PreguntaDeEvaluacion& pregunta : preguntas) {
-        if (pregunta.seccion.empty()) {
+        bool tieneLinea = !pregunta.programa.empty();
+        if (pregunta.seccion.empty() || tieneLinea != conLineaSeleccionada) {
             continue;
         }
-        ResultadoDeBusqueda resultado = recuperador.buscar(pregunta.pregunta, kFragmentosConsiderados);
+        std::vector<FragmentoRecuperado> fragmentos = fragmentosParaLaPregunta(recuperador, pregunta);
+        std::vector<std::string> terminosDesconocidos =
+            recuperador.buscar(pregunta.pregunta, kFragmentosPorConsulta).terminosDesconocidos;
         preguntasMedidas++;
 
-        size_t posicion = posicionDeLaSeccionCitada(pregunta, resultado);
+        size_t posicion = posicionDeLaSeccionCitada(pregunta, fragmentos);
         std::string posicionTexto = "no aparece";
         if (posicion > 0) {
             posicionTexto = std::to_string(posicion);
@@ -97,30 +105,30 @@ static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>&
             seccionEntreLosEnviados++;
         }
 
-        if (losPrimerosContienenLosDatos(pregunta, resultado, 3)) {
+        if (losPrimerosContienenLosDatos(pregunta, fragmentos, 3)) {
             datosEntreTres++;
         }
-        bool datosEnLosEnviados = losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosPorConsulta);
+        bool datosEnLosEnviados = losPrimerosContienenLosDatos(pregunta, fragmentos, kFragmentosPorConsulta);
         if (datosEnLosEnviados) {
             datosEntreLosEnviados++;
         }
-        if (!resultado.terminosDesconocidos.empty()) {
+        if (!terminosDesconocidos.empty()) {
             conTerminosDesconocidos++;
         }
 
-        size_t palabras = palabrasDeLosPrimeros(resultado, kFragmentosPorConsulta);
+        size_t palabras = palabrasDeLosFragmentos(fragmentos);
         totalDePalabras += palabras;
         if (palabras > maximoDePalabras) {
             maximoDePalabras = palabras;
         }
 
         std::string primerFragmento = "-";
-        if (!resultado.fragmentos.empty()) {
-            const Fragmento& primero = resultado.fragmentos[0].fragmento;
+        if (!fragmentos.empty()) {
+            const Fragmento& primero = fragmentos[0].fragmento;
             primerFragmento = primero.documento + ": " + primero.titulo;
         }
         std::cout << "| " << pregunta.id << " " << pregunta.pregunta << " | " << posicionTexto << " | "
-                  << siONo(datosEnLosEnviados) << " | " << unir(resultado.terminosDesconocidos) << " | "
+                  << siONo(datosEnLosEnviados) << " | " << unir(terminosDesconocidos) << " | "
                   << primerFragmento << " |\n";
     }
 
@@ -135,8 +143,8 @@ static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>&
               << "- Datos esperados presentes: " << datosEntreTres << " con los 3 primeros fragmentos, "
               << datosEntreLosEnviados << " con los " << kFragmentosPorConsulta << " primeros.\n"
               << "- Con algún término desconocido: " << conTerminosDesconocidos << ".\n"
-              << "- Palabras de los " << kFragmentosPorConsulta << " primeros fragmentos: " << mediaDePalabras
-              << " de media, " << maximoDePalabras << " como máximo.\n\n";
+              << "- Palabras de los fragmentos enviados: " << mediaDePalabras << " de media, "
+              << maximoDePalabras << " como máximo.\n\n";
 }
 
 // Preguntas ambiguas, ajenas o sin cobertura: ¿que señales da la busqueda de que no hay respuesta?
@@ -175,8 +183,9 @@ int main(int argc, char* argv[]) {
 
         std::cout << "# Medición de la búsqueda\n\n"
                   << "Base: " << base.size() << " fragmentos. La sección citada se busca entre los "
-                  << kFragmentosConsiderados << " primeros de cada búsqueda.\n\n";
-        informarPreguntasConSeccion(preguntas, recuperador);
+                  << kFragmentosPorConsulta << " fragmentos que el asistente envía al modelo con cada pregunta.\n\n";
+        informarPreguntasConSeccion(preguntas, recuperador, false);
+        informarPreguntasConSeccion(preguntas, recuperador, true);
         informarPreguntasSinSeccion(preguntas, recuperador);
     } catch (const std::exception& error) {
         std::cerr << "Error al medir la busqueda: " << error.what() << "\n";

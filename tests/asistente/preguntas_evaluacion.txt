@@ -410,3 +410,109 @@ categoria: F
 pregunta: ¿Qué versión de GCC hace falta para compilar el traductor?
 esperado: declinar
 ausente: GCC
+
+# ---------------------------------------------------------------------------------------
+# G. Duda que surge al mirar una linea, pero cuya respuesta esta en la documentacion y no
+#    en lo que el traductor produjo para esa linea.
+# ---------------------------------------------------------------------------------------
+
+id: G01
+categoria: G
+pregunta: por que usamos x0 en aarch64?
+esperado: responder
+programa: mov rax, 5\nret
+linea: 1
+documento: docs/POLITICA_REGISTROS.md
+seccion: 2. Tabla de Correspondencia (64 bits)
+dato: retorno
+
+id: G02
+categoria: G
+pregunta: ¿Por qué rbx pasa a x19 y no a x1?
+esperado: responder
+programa: mov rbx, 5\nret
+linea: 1
+documento: docs/POLITICA_REGISTROS.md
+seccion: 2. Tabla de Correspondencia (64 bits)
+dato: preservado
+
+id: G03
+categoria: G
+pregunta: ¿Esta suma cambia las flags igual que en x86-64?
+esperado: responder
+programa: add rax, rbx\nret
+linea: 1
+documento: docs/POLITICA_FLAGS.md
+seccion: 2. Emisión de aritmética y lógica sin actualización de flags
+dato: NZCV
+
+id: G04
+categoria: G
+pregunta: ¿Cuál es el número más grande que puedo sumar aquí?
+esperado: responder
+programa: add rax, 5\nret
+linea: 1
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 4. Límites de codificación de operandos
+dato: 4095
+
+id: G05
+categoria: G
+pregunta: ¿Qué otros saltos condicionales puedo usar en lugar de este?
+esperado: responder
+programa: cmp rax, rbx\njl fin\nfin: ret
+linea: 2
+documento: docs/POLITICA_FLAGS.md
+seccion: 3.2. Correspondencia de saltos condicionales con signo (*signed*)
+dato: jge
+dato: jle
+
+id: G06
+categoria: G
+pregunta: puedo escribir este numero en hexadecimal?
+esperado: responder
+programa: mov rax, 255\nret
+linea: 1
+documento: docs/SINTAXIS_ENTRADA.md
+seccion: 4. Literales Numéricos (Inmediatos)
+dato: 0x
+
+id: G07
+categoria: G
+pregunta: ¿Qué papel tiene x29 en AArch64?
+esperado: responder
+programa: push rbp\nmov rbp, rsp\npop rbp\nret
+linea: 2
+documento: docs/POLITICA_REGISTROS.md
+seccion: 2. Tabla de Correspondencia (64 bits)
+dato: Frame Pointer
+
+id: G08
+categoria: G
+pregunta: ¿Dónde queda el valor que devuelve la función?
+esperado: responder
+programa: mov rax, 7\nret
+linea: 2
+documento: docs/ALCANCE_ABI.md
+seccion: 1. Convención interna de registros y retorno
+dato: x0
+
+id: G09
+categoria: G
+pregunta: ¿Podría usar eax en esta línea en vez de rax?
+esperado: responder
+programa: mov rax, 5\nret
+linea: 1
+documento: docs/INSTRUCCIONES_SOPORTADAS.md
+seccion: 1. Alcance de Ancho de Palabra (64 bits)
+dato: 64 bits
+
+id: G10
+categoria: G
+pregunta: ¿Por qué tiene que haber un cmp antes de este salto?
+esperado: responder
+programa: cmp rax, rbx\njl fin\nfin: ret
+linea: 2
+documento: docs/POLITICA_FLAGS.md
+seccion: 4.2. Regla
+dato: E050
