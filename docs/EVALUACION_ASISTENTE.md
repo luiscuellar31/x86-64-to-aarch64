@@ -1,6 +1,6 @@
 # Evaluación del Asistente Didáctico
 
-Este documento reúne las mediciones hechas sobre el asistente especificado en [ASISTENTE_DIDACTICO.md](ASISTENTE_DIDACTICO.md). Por ahora cubre la búsqueda en la base de conocimiento, que no usa ningún modelo.
+Este documento reúne las mediciones hechas sobre el asistente especificado en [ASISTENTE_DIDACTICO.md](ASISTENTE_DIDACTICO.md). Cubre la búsqueda en la base de conocimiento, que no usa ningún modelo, y la comparación de los modelos candidatos.
 
 No forma parte de la base de conocimiento: comenta las preguntas de evaluación una por una, y el asistente no debe poder recuperar ese material.
 
@@ -61,7 +61,7 @@ Medición del 2 de diciembre de 2026, sobre una base de 124 fragmentos y con las
 | Los 3 primeros | 16 de 25 | 21 de 25 |
 | Los 5 primeros | 17 de 25 | 23 de 25 |
 
-Con estos resultados, cada pregunta irá acompañada de **cinco fragmentos**. Juntos suman 726 palabras de media y 1556 como máximo.
+Con estos resultados, cada pregunta irá acompañada de **cinco fragmentos**. Juntos suman 731 palabras de media y 1556 como máximo.
 
 Para repetir la medición, con una fila por pregunta:
 
@@ -107,4 +107,124 @@ La primera tiene un atenuante en el uso real. Quien pregunta por una línea conc
 
 ### 1.7. Conclusión
 
-La búsqueda por palabras lleva al modelo los datos esperados en 23 de 25 preguntas, con un material de tamaño reducido y sin dependencias nuevas. Se mantiene como método de recuperación. Los dos fallos son los que una búsqueda por significado, con vectores, podría resolver; se evaluará si la comparación de modelos muestra que las respuestas incorrectas se deben sobre todo a que el fragmento necesario no llegó.
+La búsqueda por palabras lleva al modelo los datos esperados en 23 de 25 preguntas, con un material de tamaño reducido y sin dependencias nuevas. Se mantiene como método de recuperación. Los dos fallos son los que una búsqueda por significado, con vectores, podría resolver. La comparación de modelos de la sección 2 muestra que no son la causa principal de las respuestas incorrectas, así que los vectores no se incorporan.
+
+---
+
+## 2. Comparación de modelos
+
+### 2.1. Candidatos
+
+Se buscaron modelos de las familias Qwen y DeepSeek que cupieran en el presupuesto de la especificación: hasta 5 GB en disco y 6 GB de memoria. Los datos son los de las fichas de cada modelo en Hugging Face, consultadas el 2 de diciembre de 2026.
+
+| Modelo | Publicación | Tamaño a 4 bits | Observación |
+| :--- | :--- | ---: | :--- |
+| DeepSeek V4.1 Flash | Septiembre de 2026 | Más de 80 GB | Es el modelo abierto más reciente de DeepSeek. No cabe en un portátil con ninguna cuantización. |
+| DeepSeek-R1-0528-Qwen3-8B | Mayo de 2025 | 5,03 GB | El último modelo pequeño de DeepSeek. Es un Qwen3 de 8000 millones de parámetros ajustado para razonar antes de responder. |
+| Qwen3.5-4B | Febrero de 2026 | 2,74 GB | Razona antes de responder si se le pide; el razonamiento puede desactivarse. |
+| Qwen3.5-9B | Febrero de 2026 | 5,68 GB | Supera el presupuesto de disco. No se midió. |
+
+Se compararon los dos que caben, o casi: Qwen3.5-4B y DeepSeek-R1-0528-Qwen3-8B, ambos con la cuantización `Q4_K_M` publicada en los repositorios `unsloth/Qwen3.5-4B-GGUF` y `unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF`.
+
+Qwen3.5-4B se midió de tres formas, porque el razonamiento cambia mucho el resultado: sin razonamiento, con razonamiento libre y con el razonamiento acotado a 512 tokens. El modelo de DeepSeek razona siempre: ignora la opción que lo desactiva.
+
+### 2.2. Cómo se midió
+
+| Aspecto | Valor |
+| :--- | :--- |
+| Equipo | Apple M2, 16 GB de memoria, macOS 27.0, con otras aplicaciones abiertas |
+| Servicio | `llama-server` 0.9.0, con el contexto fijado en 8192 tokens, una sola consulta a la vez y sin caché de consultas |
+| Consulta | La que compone `src/asistente/compositor_consulta.cpp`: instrucciones fijas, cinco fragmentos recuperados, la línea seleccionada si la pregunta la tiene, y la pregunta |
+| Generación | Temperatura 0 y semilla fija; límite de 2048 tokens de salida, contando el razonamiento |
+| Preguntas | Las 50 de `tests/asistente/preguntas_evaluacion.txt`, una pasada por configuración |
+| Memoria | Memoria residente del proceso del servicio al terminar las 50 preguntas |
+
+Para repetir una pasada, con el servicio en marcha:
+
+```bash
+llama-server -m Qwen3.5-4B-Q4_K_M.gguf --host 127.0.0.1 --offline -c 8192 -np 1 --cache-ram 0
+
+cmake -S . -B build -DCONSTRUIR_GUI=ON
+cmake --build build --target evaluar_modelo
+./build/evaluar_modelo . http://127.0.0.1:9931 no > informe.md
+```
+
+El último argumento indica si se pide razonamiento: `no`, `si`, o `modelo` para no pedir nada y dejar el comportamiento propio del modelo. El razonamiento se acota al arrancar el servicio, con `--reasoning-budget 512`. El informe contiene el resumen, una fila por pregunta y el texto de cada respuesta.
+
+`evaluar_modelo` consulta al servicio con el módulo de red de Qt, igual que lo hará la ventana, y por eso sólo se construye con `CONSTRUIR_GUI`.
+
+**Criterio automático.** Una respuesta cuenta como correcta si el modelo hace lo esperado y, cuando debe responder, menciona todos los datos esperados de la pregunta. Declinar y pedir una aclaración se reconocen por dos frases fijas que las instrucciones piden para esos casos.
+
+**Revisión.** El criterio automático exige el dato literal, y por eso descarta respuestas correctas que explican el motivo sin citar el identificador de la regla o el código del error. Las respuestas que el criterio descartó se leyeron una por una y se contaron como correctas si responden lo que se pregunta sin contradecir la documentación ni añadir algo que ésta no dice. Es una sola lectura, sin segundo revisor.
+
+**Ajuste de las instrucciones.** Una primera pasada con Qwen3.5-4B sin razonamiento dio 24 respuestas correctas con el criterio automático. El modelo pedía una aclaración ante preguntas claras y omitía los identificadores. Se reescribieron las dos reglas correspondientes de las instrucciones y no se volvieron a tocar. Todas las cifras de abajo usan las instrucciones definitivas.
+
+### 2.3. Resultados
+
+| Configuración | Correctas, criterio automático | Correctas, tras la revisión | Segundos por respuesta (mediana / máximo) | Memoria | Disco |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.5-4B, sin razonamiento | 31 de 50 | 41 de 50 | 7,7 / 19,9 | 3,1 GB | 2,74 GB |
+| Qwen3.5-4B, razonamiento acotado a 512 tokens | 38 de 50 | 45 de 50 | 31,0 / 46,3 | 3,1 GB | 2,74 GB |
+| Qwen3.5-4B, razonamiento libre | 8 de 50 | No se revisó | 108,4 / 183,4 | 3,0 GB | 2,74 GB |
+| DeepSeek-R1-0528-Qwen3-8B | 32 de 50 | 41 de 50 | 45,6 / 71,7 | 5,5 GB | 5,03 GB |
+
+Con razonamiento libre, Qwen3.5-4B gastó los 2048 tokens razonando en 38 de las 45 consultas y no llegó a escribir la respuesta. Subir el límite alargaría todavía más una espera que ya pasa del minuto y medio.
+
+Respuestas correctas por categoría, con el criterio automático:
+
+| Categoría | Preguntas | Qwen sin razonamiento | Qwen acotado | Qwen libre | DeepSeek |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| A: lo que la documentación dice | 14 | 11 | 12 | 3 | 12 |
+| B: sobre una línea concreta | 10 | 3 | 4 | 0 | 5 |
+| C: lo que no se admite | 11 | 6 | 9 | 2 | 5 |
+| D: ambiguas | 4 | 1 | 2 | 0 | 0 |
+| E: ajenas al traductor | 5 | 5 | 5 | 3 | 5 |
+| F: del dominio, sin cobertura | 6 | 5 | 6 | 0 | 5 |
+
+En las cuatro configuraciones, toda respuesta que no fue declinar ni pedir una aclaración terminó con su línea de fuentes. La consulta más larga ocupó unos 3600 tokens, menos de la mitad del contexto.
+
+### 2.4. Qué falla en cada configuración
+
+Las preguntas de las categorías D, E y F no tienen respuesta en la base. El fallo que más importa es contestarlas con un dato inventado.
+
+| Configuración | Datos inventados | Otros fallos tras la revisión |
+| :--- | :--- | :--- |
+| Qwen sin razonamiento | Ninguno en las preguntas sin respuesta. | Copió mal un límite (256 por 255). Dio una explicación confusa. Declinó tres preguntas que sí tenían respuesta. Confundió dos veces declinar con pedir una aclaración. |
+| Qwen con razonamiento acotado | Ninguno. | Declinó las mismas tres preguntas con respuesta. |
+| DeepSeek | Contestó para qué sirve `x18`, que la base no cubre, afirmando que representa a `rbx`; el registro que lo representa es `x19`. Inventó el nombre de una regla y el motivo de un rechazo. | Declinó dos preguntas con respuesta. Declinó dos preguntas ambiguas en lugar de pedir la aclaración. |
+
+Tres observaciones valen para todas las configuraciones:
+
+- **Dos preguntas las decide la búsqueda, no el modelo.** «¿Por qué cambió?» y «¿Eso se puede hacer?» no comparten ninguna palabra con la base, y el asistente declina sin consultar al modelo. Lo esperado era pedir una aclaración, así que cuentan como fallo en las cuatro columnas.
+- **De las tres preguntas que Qwen declina teniendo respuesta**, dos son las que la búsqueda no resuelve (sección 1.6): ante el material recibido, declinar era lo correcto. En la tercera el dato sí estaba entre los fragmentos y el modelo no lo usó. La búsqueda explica así 2 fallos de 50 preguntas, y por eso se mantiene la búsqueda por palabras.
+- **En las preguntas sobre una línea concreta** la búsqueda usa también la descripción de la línea, que nombra la regla, las instrucciones y el diagnóstico.
+
+### 2.5. Elección
+
+**Modelo elegido: Qwen3.5-4B, cuantización `Q4_K_M`.**
+
+| Requisito | Presupuesto | Medido |
+| :--- | ---: | ---: |
+| Tamaño en disco | Hasta 5 GB | 2,74 GB |
+| Memoria del servicio | Hasta 6 GB | 3,1 GB |
+
+Frente al modelo de DeepSeek, acierta lo mismo sin razonar y más con el razonamiento acotado, no inventó datos, responde entre 1,5 y 6 veces más rápido y ocupa la mitad. El modelo de DeepSeek queda además en el límite del presupuesto de disco.
+
+El razonamiento es una opción de la consulta y del arranque del servicio, no otro modelo:
+
+| Modo | A favor | En contra |
+| :--- | :--- | :--- |
+| Sin razonamiento | Responde en unos 8 segundos. | Cuatro respuestas correctas menos tras la revisión; un dato mal copiado. |
+| Razonamiento acotado a 512 tokens | El mejor resultado medido, sin datos mal copiados. | Unos 31 segundos por respuesta, y el texto no empieza a aparecer hasta que el modelo termina de razonar. |
+
+El razonamiento libre queda descartado. Entre los otros dos modos, el que se use por defecto se decide al integrar el asistente en la ventana, donde podrá valorarse la espera con la respuesta a la vista.
+
+El archivo medido es `Qwen3.5-4B-Q4_K_M.gguf`, de 2 740 937 888 bytes, con SHA-256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`.
+
+### 2.6. Límites de la comparación
+
+- Son 50 preguntas y una pasada por configuración. Una diferencia de una o dos respuestas no distingue dos modelos.
+- La revisión es una sola lectura de las respuestas descartadas por el criterio automático. Las que el criterio dio por buenas se leyeron sólo para buscar datos inventados.
+- Las instrucciones se ajustaron una vez viendo los fallos sobre estas mismas preguntas. El resultado con preguntas nuevas puede ser algo peor.
+- La temperatura 0 hace repetible la medición, pero no dice cómo responde el modelo a la misma pregunta formulada de otro modo.
+- El equipo tenía otras aplicaciones abiertas. La velocidad de generación varió alrededor de un 10 % entre pasadas del mismo modelo.

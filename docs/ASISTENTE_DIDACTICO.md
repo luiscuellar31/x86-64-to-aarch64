@@ -1,6 +1,6 @@
 # Asistente Didáctico Local
 
-Este documento especifica el asistente que responderá preguntas sobre la traducción con un modelo de lenguaje local. **Es una especificación: el asistente todavía no responde preguntas.** Define qué debe cumplir y cómo se comprobará cada punto. Las piezas que no necesitan un modelo ya existen y se prueban: la base de conocimiento, la búsqueda en ella y las preguntas de evaluación.
+Este documento especifica el asistente que responderá preguntas sobre la traducción con un modelo de lenguaje local. **Es una especificación: el asistente todavía no responde preguntas.** Define qué debe cumplir y cómo se comprobará cada punto. Las piezas que no necesitan un modelo ya existen y se prueban: la base de conocimiento, la búsqueda en ella, la composición de la consulta y las preguntas de evaluación. El modelo ya está elegido.
 
 ---
 
@@ -39,9 +39,9 @@ El equipo de referencia tiene 16 GB de memoria compartida entre el sistema, la v
 | :--- | :--- | :--- |
 | Memoria del servicio del modelo | Hasta 6 GB | Deja margen para el resto del equipo. Admite modelos de unos 4000 millones de parámetros cuantizados a 4 bits, y con menos holgura alguno mayor. |
 | Tamaño del modelo en disco | Hasta 5 GB | |
-| Latencia de una respuesta | Se mide | El umbral aceptable se fija al comparar candidatos, con datos de este equipo. |
+| Latencia de una respuesta | Se mide | El tiempo máximo de espera se fija al integrar el asistente en la ventana. |
 
-Las cifras son un punto de partida. Se revisan con la medición de los modelos candidatos.
+El modelo elegido ocupa 2,74 GB en disco y 3,1 GB de memoria, y responde en unos 8 segundos sin razonamiento y en unos 31 con el razonamiento acotado. Las mediciones están en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
 
 ---
 
@@ -82,7 +82,7 @@ Respuesta y referencias, mostradas en la ventana
 | Núcleo `traductor_nucleo` | Biblioteca actual, sin cambios | Traduce y entrega los mapeos y diagnósticos que sirven de contexto. No conoce al asistente. |
 | Base de conocimiento | Documentos Markdown del repositorio, enumerados en [conocimiento/INDICE.md](conocimiento/INDICE.md) | Es lo único que el asistente puede citar. |
 | Recuperador | Biblioteca `asistente`, en C++, sin red ni modelo | Divide los documentos en fragmentos por encabezado y devuelve los más pertinentes para una pregunta mediante coincidencia léxica. |
-| Compositor de la consulta | Junto al recuperador | Reúne las instrucciones fijas, los fragmentos, el contexto de la línea y la pregunta en el mensaje que recibe el modelo. |
+| Compositor de la consulta | Biblioteca `asistente`, junto al recuperador | Reúne las instrucciones fijas, los fragmentos, el contexto de la línea y la pregunta en el mensaje que recibe el modelo. |
 | Servicio del modelo | `llama-server`, de llama.cpp, como proceso separado | Carga el modelo y genera la respuesta. Es la única pieza que no es código del proyecto. |
 | Cliente | En la ventana, con el módulo de red de Qt | Consulta si el servicio está listo, envía el mensaje y muestra la respuesta con sus referencias. |
 
@@ -92,13 +92,14 @@ Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejec
 
 | Aspecto | Valor |
 | :--- | :--- |
-| Arranque | `llama-server -m <modelo.gguf> --host 127.0.0.1 --offline` |
+| Arranque | `llama-server -m <modelo.gguf> --host 127.0.0.1 --offline -c 8192 -np 1 --cache-ram 0` |
 | Dirección | `127.0.0.1`, que es el valor por defecto de `--host` |
 | Puerto | 9931 por defecto; se cambia con `--port` |
 | Disponibilidad | `GET /health` responde 200 con `{"status": "ok"}`, y 503 mientras el modelo se carga |
 | Consulta | `POST /v1/chat/completions`, con la lista de mensajes en el formato de conversación habitual |
+| Razonamiento | El modelo elegido razona si no se le indica lo contrario. Se desactiva en cada consulta con `"chat_template_kwargs": {"enable_thinking": false}`, o se acota al arrancar con `--reasoning-budget` |
 
-`--offline` impide que el propio servicio acceda a la red. El puerto y los nombres de las opciones corresponden a esa versión; conviene comprobarlos al actualizar llama.cpp.
+`--offline` impide que el propio servicio acceda a la red. `-c 8192` fija el contexto: la consulta más larga medida ocupa unos 3600 tokens. `-np 1 --cache-ram 0` atiende una consulta a la vez y desactiva la caché de consultas, que por defecto puede crecer hasta 8 GB y no sirve aquí porque cada pregunta es independiente. El puerto y los nombres de las opciones corresponden a esa versión; conviene comprobarlos al actualizar llama.cpp.
 
 ### 5.4. Decisiones y motivos
 
@@ -130,14 +131,14 @@ Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejec
 
 ## 6. Elección del modelo
 
-El modelo no se fija en esta especificación. Se elegirá entre candidatos pequeños y cuantizados en formato GGUF, comparándolos con las preguntas de evaluación de la sección 7 y en el equipo de referencia. Se medirán:
+El modelo no está fijado en el código: cambiarlo consiste en servir otro archivo GGUF. El que se usa se eligió comparando candidatos pequeños y cuantizados con las preguntas de evaluación de la sección 7, en el equipo de referencia. Se midieron:
 
 - la corrección técnica de las respuestas;
 - la fidelidad al material recibido, sin inventar reglas o instrucciones;
 - el rechazo de preguntas fuera de dominio o sin respaldo documental;
 - la memoria del servicio, el tamaño en disco y la latencia.
 
-El resultado se documentará con el modelo, su cuantización, el equipo y las mediciones.
+**Modelo elegido: Qwen3.5-4B con cuantización `Q4_K_M`.** Los candidatos, el equipo, las mediciones y los motivos están en [EVALUACION_ASISTENTE.md](EVALUACION_ASISTENTE.md).
 
 ---
 

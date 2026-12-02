@@ -175,11 +175,18 @@ cmake --build build --target medir_recuperacion
 ./build/medir_recuperacion .
 ```
 
-El método y los resultados están en [EVALUACION_ASISTENTE.md](docs/EVALUACION_ASISTENTE.md). El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md); la consulta al modelo todavía no está implementada.
+Para pasar las mismas preguntas por un modelo servido con `llama-server` en el propio equipo, con la interfaz gráfica habilitada:
+
+```bash
+cmake --build build --target evaluar_modelo
+./build/evaluar_modelo . http://127.0.0.1:9931 no
+```
+
+El método, la comparación de modelos y el modelo elegido están en [EVALUACION_ASISTENTE.md](docs/EVALUACION_ASISTENTE.md). El asistente está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md); la consulta desde la ventana todavía no está implementada.
 
 ### Interfaz gráfica opcional
 
-Requiere Qt 6 con el módulo Widgets. La construcción habitual del núcleo y la CLI continúa funcionando sin Qt. Para habilitar la ventana:
+Requiere Qt 6 con los módulos Widgets y Network. La construcción habitual del núcleo y la CLI continúa funcionando sin Qt. Para habilitar la ventana:
 
 ```bash
 cmake -S . -B build-gui -DCMAKE_BUILD_TYPE=Debug -DCONSTRUIR_GUI=ON \
