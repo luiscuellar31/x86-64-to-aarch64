@@ -107,7 +107,7 @@ VentanaTraductor::VentanaTraductor(const std::filesystem::path& raizDelProyecto,
 
     crearEditores();
     crearBotones();
-    panelAsistente = new PanelAsistente(raizDelProyecto, puertoDelAsistente, kTiempoMaximoDeRespuestaMs, this);
+    panelAsistente = new PanelAsistente(raizDelProyecto, puertoDelAsistente, kTiempoMaximoSinRespuestaMs, this);
     organizarVentana();
     conectarAcciones();
 }

@@ -19,8 +19,9 @@ class QPushButton;
 
 // Puerto en el que llama-server escucha si no se le indica otro.
 inline constexpr int kPuertoPorDefectoDelServicio = 9931;
-// Espera maxima de una respuesta. Sin razonamiento, la mas lenta de las medidas tardo 20 segundos.
-inline constexpr int kTiempoMaximoDeRespuestaMs = 60000;
+// Tiempo maximo que el servicio puede pasar sin enviar nada antes de que la consulta se cancele.
+// Lo mas largo es la espera inicial, mientras el modelo lee la consulta: unos segundos.
+inline constexpr int kTiempoMaximoSinRespuestaMs = 60000;
 
 /**
  * @brief Panel del asistente didactico: una pregunta, la respuesta de un modelo local y su material.
@@ -30,16 +31,17 @@ inline constexpr int kTiempoMaximoDeRespuestaMs = 60000;
  * aparte en este mismo equipo. El panel solo se dirige a 127.0.0.1: ninguna consulta sale del
  * equipo. No interviene en la traduccion, y si el servicio no responde lo indica sin afectar
  * al resto de la ventana. Cada pregunta es independiente: no hay historial de conversacion.
+ * La respuesta se muestra segun la escribe el modelo.
  */
 class PanelAsistente : public QWidget {
 public:
     /**
      * @param raizDelProyecto Carpeta que contiene docs/conocimiento/INDICE.md.
      * @param puertoDelServicio Puerto de 127.0.0.1 donde escucha el servicio del modelo.
-     * @param tiempoMaximoDeRespuestaMs Espera tras la cual una consulta se cancela.
+     * @param tiempoMaximoSinRespuestaMs Tiempo sin recibir nada tras el cual una consulta se cancela.
      */
     PanelAsistente(const std::filesystem::path& raizDelProyecto, int puertoDelServicio,
-                   int tiempoMaximoDeRespuestaMs, QWidget* padre = nullptr);
+                   int tiempoMaximoSinRespuestaMs, QWidget* padre = nullptr);
 
     // Linea del programa a la que se referiran las preguntas siguientes. Si la linea no tiene
     // traduccion ni diagnosticos, las preguntas se responden solo con la documentacion.
@@ -54,7 +56,7 @@ private:
     QNetworkAccessManager* red;
 
     QString direccionDelServicio; // 127.0.0.1:<puerto>
-    int tiempoMaximoDeRespuestaMs;
+    int tiempoMaximoSinRespuestaMs;
 
     // Vacio si la documentacion no pudo leerse: entonces el panel no admite preguntas.
     std::optional<Recuperador> recuperador;
@@ -67,6 +69,11 @@ private:
     ConsultaPreparada consultaEnCurso;
     int lineaDeLaConsultaEnCurso = 0;
 
+    // Respuesta de la consulta en curso, que llega por partes.
+    QByteArray bytesSinProcesar; // Final de la ultima lectura, a falta del salto de linea que cierra el evento
+    QString textoDelModelo;
+    qsizetype caracteresMostrados = 0;
+
     void crearControles();
     void cargarDocumentacion(const std::filesystem::path& raizDelProyecto);
 
@@ -75,10 +82,17 @@ private:
     void comprobarServicio();
     void atenderEstadoDelServicio(QNetworkReply* respuestaHttp);
     void enviarConsulta();
-    void atenderRespuestaDelModelo(QNetworkReply* respuestaHttp);
+    void leerParteDeLaRespuesta(QNetworkReply* respuestaHttp);
+    void atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp);
+
+    // Interpreta un evento del servicio: una linea "data: {...}" con el texto recien generado.
+    void procesarEvento(const QByteArray& linea);
+    void mostrarTextoRecibido();
 
     // Deja el panel listo para otra pregunta y muestra como termino esta.
     void terminarConsulta(const QString& textoDeEstado);
+    // Termina la consulta sin respuesta. Un texto a medias se retira: podria leerse como una respuesta completa.
+    void fallarConsulta(const QString& textoDeEstado);
 };
 
 #endif // PANEL_ASISTENTE_HPP

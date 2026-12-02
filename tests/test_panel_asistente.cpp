@@ -9,9 +9,11 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <cassert>
 #include <filesystem>
 #include <iostream>
@@ -24,7 +26,11 @@ class ServicioFalso {
 public:
     int codigoDeSalud = 200;
     int codigoDeLaConsulta = 200;
-    QByteArray cuerpoDeLaRespuesta;
+    // Lo que se contesta a una consulta atendida con exito: una serie de eventos, uno por linea.
+    QByteArray flujoDeLaRespuesta;
+    // El flujo se envia en trozos de este tamaño, con esta pausa entre ellos. Con 0 bytes va de una vez.
+    int bytesPorTrozo = 0;
+    int pausaEntreTrozosMs = 0;
     // Con false, la consulta se recibe pero nunca se contesta.
     bool contestaLaConsulta = true;
     // Si no esta vacia, la consulta se contesta con una redireccion a esta direccion.
@@ -45,22 +51,32 @@ public:
         return servidor.serverPort();
     }
 
-    // Texto del modelo envuelto en la forma en que lo entrega el servicio.
+    // Texto del modelo en la forma en que lo entrega el servicio: un evento por cada pocas letras,
+    // como si fueran los tokens que el modelo va generando.
     void responderConElTexto(const QString& textoDelModelo) {
-        QJsonObject mensaje;
-        mensaje["role"] = "assistant";
-        mensaje["content"] = textoDelModelo;
-        QJsonObject opcion;
-        opcion["message"] = mensaje;
-        QJsonArray opciones;
-        opciones.append(opcion);
-        QJsonObject respuesta;
-        respuesta["choices"] = opciones;
-        cuerpoDeLaRespuesta = QJsonDocument(respuesta).toJson(QJsonDocument::Compact);
+        flujoDeLaRespuesta = evento("role", "assistant");
+        for (qsizetype inicio = 0; inicio < textoDelModelo.size(); inicio += 7) {
+            flujoDeLaRespuesta += evento("content", textoDelModelo.mid(inicio, 7));
+        }
+        flujoDeLaRespuesta += "data: {\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"delta\":{}}]}\n\n";
+        flujoDeLaRespuesta += "data: [DONE]\n\n";
     }
 
 private:
     QTcpServer servidor;
+
+    static QByteArray evento(const QString& campo, const QString& valor) {
+        QJsonObject novedad;
+        novedad[campo] = valor;
+        QJsonObject opcion;
+        opcion["index"] = 0;
+        opcion["delta"] = novedad;
+        QJsonArray opciones;
+        opciones.append(opcion);
+        QJsonObject contenido;
+        contenido["choices"] = opciones;
+        return "data: " + QJsonDocument(contenido).toJson(QJsonDocument::Compact) + "\n\n";
+    }
 
     void aceptarConexion() {
         QTcpSocket* conexion = servidor.nextPendingConnection();
@@ -114,7 +130,34 @@ private:
             responder(conexion, 307, "", "Location: " + redireccionDeLaConsulta + "\r\n");
             return;
         }
-        responder(conexion, codigoDeLaConsulta, cuerpoDeLaRespuesta);
+        if (codigoDeLaConsulta != 200) {
+            responder(conexion, codigoDeLaConsulta, "{\"error\":{\"message\":\"fallo de prueba\"}}");
+            return;
+        }
+        conexion->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
+        enviarElResto(conexion, std::make_shared<QByteArray>(flujoDeLaRespuesta));
+    }
+
+    // Envia un trozo del flujo y, tras la pausa, el siguiente. Al terminar cierra la conexion.
+    void enviarElResto(const QPointer<QTcpSocket>& conexion, const std::shared_ptr<QByteArray>& pendiente) {
+        // El panel puede haber cerrado la conexion a mitad del flujo.
+        if (conexion.isNull()) {
+            return;
+        }
+        if (pendiente->isEmpty()) {
+            conexion->disconnectFromHost();
+            return;
+        }
+        qsizetype bytesDelTrozo = pendiente->size();
+        if (bytesPorTrozo > 0 && bytesPorTrozo < bytesDelTrozo) {
+            bytesDelTrozo = bytesPorTrozo;
+        }
+        conexion->write(pendiente->left(bytesDelTrozo));
+        conexion->flush();
+        pendiente->remove(0, bytesDelTrozo);
+        QTimer::singleShot(pausaEntreTrozosMs, &servidor, [this, conexion, pendiente]() {
+            enviarElResto(conexion, pendiente);
+        });
     }
 
     static void responder(QTcpSocket* conexion, int codigoHttp, const QByteArray& cuerpo,
@@ -191,6 +234,7 @@ void probarPreguntaConRespuesta() {
     assert(consulta["chat_template_kwargs"].toObject()["enable_thinking"].isBool());
     assert(!consulta["chat_template_kwargs"].toObject()["enable_thinking"].toBool());
     assert(consulta["temperature"].toInt(-1) == 0);
+    assert(consulta["stream"].toBool());
 
     // La respuesta se muestra con la lista numerada de los fragmentos que recibio el modelo.
     QString mostrado = controles.respuesta->toPlainText();
@@ -214,6 +258,51 @@ void probarPreguntaConRespuesta() {
     controles.preguntarYEsperar("   ");
     assert(servicio.solicitudesRecibidas.isEmpty());
     assert(controles.respuesta->toPlainText().startsWith("rax se"));
+}
+
+void probarTextoProgresivo() {
+    std::cout << "[Test] Probando que la respuesta se muestra segun llega...\n";
+    ServicioFalso servicio;
+    // El texto tiene letras de varios bytes y saltos de linea en los extremos. Los trozos de 23 bytes
+    // parten los eventos, y alguna letra, por cualquier sitio.
+    servicio.responderConElTexto("\n\nLa instrucción `push` reserva dieciséis bytes en la pila de AArch64, "
+                                 "y `pop` los libera después.\nFuentes: [1]\n");
+    servicio.bytesPorTrozo = 23;
+    servicio.pausaEntreTrozosMs = 20;
+    // El limite de espera es menor que la duracion del flujo: solo vence si el servicio deja de enviar.
+    const int limiteSinRespuestaMs = 400;
+    assert(servicio.flujoDeLaRespuesta.size() / servicio.bytesPorTrozo * servicio.pausaEntreTrozosMs >
+           2 * limiteSinRespuestaMs);
+    PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), limiteSinRespuestaMs);
+    ControlesDelPanel controles(panel);
+
+    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
+    controles.botonPreguntar->click();
+
+    // A media respuesta ya se ve el principio, sin los saltos de linea iniciales y sin el material.
+    assert(esperarHasta([&controles]() { return controles.respuesta->toPlainText().contains("push"); }));
+    QString aMedias = controles.respuesta->toPlainText();
+    assert(aMedias.startsWith("La instrucci") && !aMedias.contains("Fuentes") && !aMedias.contains("Fragmentos"));
+    assert(!controles.botonPreguntar->isEnabled());
+    assert(controles.estado->text().contains("está respondiendo"));
+
+    assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
+    QString completa = controles.respuesta->toPlainText();
+    assert(completa.startsWith("La instrucción `push` reserva dieciséis bytes en la pila de AArch64, "
+                               "y `pop` los libera después.\nFuentes: [1]\n\n"
+                               "Fragmentos de la documentación que recibió el modelo:\n[1] docs/"));
+    assert(controles.estado->text().contains("Respuesta del modelo local"));
+
+    // Si el servicio enmudece a media respuesta, la consulta se cancela y el texto a medias se retira.
+    servicio.bytesPorTrozo = 200;
+    servicio.pausaEntreTrozosMs = 900;
+    controles.pregunta->setText("¿Cuánto espacio libera un pop?");
+    controles.botonPreguntar->click();
+    assert(esperarHasta([&controles]() { return !controles.respuesta->toPlainText().isEmpty(); }));
+    assert(!controles.botonPreguntar->isEnabled());
+    assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
+    assert(controles.estado->text().contains("sin enviar nada y la consulta se canceló"));
+    assert(controles.respuesta->toPlainText().isEmpty());
 }
 
 void probarPreguntaSobreUnaLinea() {
@@ -297,7 +386,7 @@ void probarFallosDelServicio() {
 
     // El servicio contesta algo que no es una respuesta del modelo.
     servicio.codigoDeLaConsulta = 200;
-    servicio.cuerpoDeLaRespuesta = "{\"sin\":\"opciones\"}";
+    servicio.flujoDeLaRespuesta = "{\"sin\":\"eventos\"}";
     controles.preguntarYEsperar("¿Cómo se traduce pop?");
     assert(controles.estado->text().contains("no con una respuesta del modelo"));
     assert(controles.respuesta->toPlainText().isEmpty());
@@ -347,7 +436,7 @@ void probarRespuestaQueTardaDemasiado() {
 
     controles.preguntarYEsperar("¿Cómo se traduce push?");
     assert(servicio.solicitudesRecibidas.size() == 2);
-    assert(controles.estado->text().contains("tardó más de 1 segundos y la consulta se canceló"));
+    assert(controles.estado->text().contains("más de 1 segundos sin enviar nada y la consulta se canceló"));
     assert(controles.respuesta->toPlainText().isEmpty());
 }
 
@@ -364,6 +453,7 @@ int main(int argc, char* argv[]) {
     QApplication aplicacion(argc, argv);
     std::cout << "=== Pruebas del panel del asistente, con un servicio falso ===\n";
     probarPreguntaConRespuesta();
+    probarTextoProgresivo();
     probarPreguntaSobreUnaLinea();
     probarPreguntaSinMaterial();
     probarFallosDelServicio();

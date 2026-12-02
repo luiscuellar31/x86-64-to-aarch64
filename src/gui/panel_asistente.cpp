@@ -13,6 +13,7 @@
 #include <QNetworkRequest>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QTextCursor>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <exception>
@@ -48,16 +49,22 @@ static QByteArray componerCuerpoDeLaConsulta(const ConsultaAlModelo& consulta) {
     cuerpo["seed"] = 1;
     cuerpo["max_tokens"] = kMaximoDeTokens;
     cuerpo["chat_template_kwargs"] = opcionesDeLaPlantilla;
+    // El servicio envia la respuesta por partes, segun la genera, en vez de esperar a tenerla entera.
+    cuerpo["stream"] = true;
     return QJsonDocument(cuerpo).toJson(QJsonDocument::Compact);
 }
 
-// Texto que escribio el modelo. Vacio si el contenido no tiene la forma de una respuesta del servicio.
-static QString extraerTextoDelModelo(const QByteArray& contenidoHttp) {
-    QJsonArray opciones = QJsonDocument::fromJson(contenidoHttp).object()["choices"].toArray();
+// Texto nuevo que trae un evento del servicio. Vacio si la linea no es un evento con texto:
+// el servicio tambien envia lineas en blanco, el aviso final "[DONE]" y eventos sin contenido.
+static QString extraerTextoDelEvento(const QByteArray& linea) {
+    if (!linea.startsWith("data: ")) {
+        return QString();
+    }
+    QJsonArray opciones = QJsonDocument::fromJson(linea.mid(6)).object()["choices"].toArray();
     if (opciones.isEmpty()) {
         return QString();
     }
-    return opciones[0].toObject()["message"].toObject()["content"].toString().trimmed();
+    return opciones[0].toObject()["delta"].toObject()["content"].toString();
 }
 
 // Lista numerada de lo que recibio el modelo, con los mismos numeros que usa su linea de fuentes.
@@ -79,8 +86,8 @@ static QString describirMaterialEnviado(const ConsultaPreparada& consulta, int l
 }
 
 PanelAsistente::PanelAsistente(const std::filesystem::path& raizDelProyecto, int puertoDelServicio,
-                               int tiempoMaximoDeRespuestaMs, QWidget* padre)
-    : QWidget(padre), tiempoMaximoDeRespuestaMs(tiempoMaximoDeRespuestaMs) {
+                               int tiempoMaximoSinRespuestaMs, QWidget* padre)
+    : QWidget(padre), tiempoMaximoSinRespuestaMs(tiempoMaximoSinRespuestaMs) {
     // El equipo es fijo y solo el puerto es configurable: el panel no puede dirigirse a otro equipo.
     direccionDelServicio = QString("127.0.0.1:%1").arg(puertoDelServicio);
 
@@ -197,12 +204,12 @@ void PanelAsistente::atenderEstadoDelServicio(QNetworkReply* respuestaHttp) {
 
     // llama-server contesta 503 mientras carga el modelo, y 200 cuando ya puede responder.
     if (codigoHttp == 503) {
-        terminarConsulta("El modelo todavía se está cargando. Vuelve a preguntar en unos segundos.");
+        fallarConsulta("El modelo todavía se está cargando. Vuelve a preguntar en unos segundos.");
         return;
     }
     if (codigoHttp != 200) {
-        terminarConsulta(QString("El asistente no está disponible: no responde ningún servicio del modelo en %1. "
-                                 "Inicia llama-server y vuelve a preguntar. La traducción no depende de él.")
+        fallarConsulta(QString("El asistente no está disponible: no responde ningún servicio del modelo en %1. "
+                               "Inicia llama-server y vuelve a preguntar. La traducción no depende de él.")
             .arg(direccionDelServicio));
         return;
     }
@@ -211,43 +218,89 @@ void PanelAsistente::atenderEstadoDelServicio(QNetworkReply* respuestaHttp) {
 
 void PanelAsistente::enviarConsulta() {
     estado->setText("Consultando al modelo local…");
+    bytesSinProcesar.clear();
+    textoDelModelo.clear();
+    caracteresMostrados = 0;
+
     QNetworkRequest solicitud(QUrl("http://" + direccionDelServicio + "/v1/chat/completions"));
     solicitud.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    // El servicio no envia nada hasta tener la respuesta completa, asi que este limite de
-    // inactividad equivale al tiempo total de espera.
-    solicitud.setTransferTimeout(tiempoMaximoDeRespuestaMs);
+    // Limite de inactividad: se cuenta desde lo ultimo que envio el servicio, no desde el envio de la consulta.
+    solicitud.setTransferTimeout(tiempoMaximoSinRespuestaMs);
     QNetworkReply* respuestaHttp = red->post(solicitud, componerCuerpoDeLaConsulta(consultaEnCurso.consulta));
+    connect(respuestaHttp, &QNetworkReply::readyRead, this, [this, respuestaHttp]() {
+        leerParteDeLaRespuesta(respuestaHttp);
+    });
     connect(respuestaHttp, &QNetworkReply::finished, this, [this, respuestaHttp]() {
-        atenderRespuestaDelModelo(respuestaHttp);
+        atenderFinDeLaRespuesta(respuestaHttp);
     });
 }
 
-void PanelAsistente::atenderRespuestaDelModelo(QNetworkReply* respuestaHttp) {
+void PanelAsistente::leerParteDeLaRespuesta(QNetworkReply* respuestaHttp) {
+    bytesSinProcesar += respuestaHttp->readAll();
+
+    // Cada evento ocupa una linea. La ultima puede haber llegado incompleta: espera a la lectura siguiente.
+    qsizetype finDeLinea = bytesSinProcesar.indexOf('\n');
+    while (finDeLinea >= 0) {
+        procesarEvento(bytesSinProcesar.left(finDeLinea));
+        bytesSinProcesar.remove(0, finDeLinea + 1);
+        finDeLinea = bytesSinProcesar.indexOf('\n');
+    }
+    mostrarTextoRecibido();
+}
+
+void PanelAsistente::procesarEvento(const QByteArray& linea) {
+    textoDelModelo += extraerTextoDelEvento(linea);
+}
+
+void PanelAsistente::mostrarTextoRecibido() {
+    // Los espacios y saltos de linea de los extremos no se muestran hasta que les sigue mas texto.
+    QString textoVisible = textoDelModelo.trimmed();
+    if (textoVisible.size() <= caracteresMostrados) {
+        return;
+    }
+    estado->setText("El modelo local está respondiendo…");
+    respuesta->moveCursor(QTextCursor::End);
+    respuesta->insertPlainText(textoVisible.mid(caracteresMostrados));
+    caracteresMostrados = textoVisible.size();
+}
+
+void PanelAsistente::atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp) {
     respuestaHttp->deleteLater();
 
-    // Al vencer el limite de espera, Qt cancela la solicitud.
+    // Al vencer el limite de inactividad, Qt cancela la solicitud.
     if (respuestaHttp->error() == QNetworkReply::OperationCanceledError ||
         respuestaHttp->error() == QNetworkReply::TimeoutError) {
-        terminarConsulta(QString("La respuesta tardó más de %1 segundos y la consulta se canceló.")
-            .arg(tiempoMaximoDeRespuestaMs / 1000));
+        fallarConsulta(QString("El servicio pasó más de %1 segundos sin enviar nada y la consulta se canceló.")
+            .arg(tiempoMaximoSinRespuestaMs / 1000));
         return;
     }
     if (respuestaHttp->error() != QNetworkReply::NoError) {
-        terminarConsulta("La consulta al servicio del modelo falló: " + respuestaHttp->errorString());
+        fallarConsulta("La consulta al servicio del modelo falló: " + respuestaHttp->errorString());
         return;
     }
 
-    QString textoDelModelo = extraerTextoDelModelo(respuestaHttp->readAll());
-    if (textoDelModelo.isEmpty()) {
-        terminarConsulta("El servicio contestó, pero no con una respuesta del modelo.");
+    // Puede quedar una ultima parte sin leer, y un ultimo evento sin salto de linea final.
+    leerParteDeLaRespuesta(respuestaHttp);
+    procesarEvento(bytesSinProcesar);
+    mostrarTextoRecibido();
+    if (caracteresMostrados == 0) {
+        fallarConsulta("El servicio contestó, pero no con una respuesta del modelo.");
         return;
     }
-    QString material = describirMaterialEnviado(consultaEnCurso, lineaDeLaConsultaEnCurso);
-    respuesta->setPlainText(textoDelModelo + "\n\n" + material);
+
+    // El material se añade al documento sin mover la vista: el principio de la respuesta sigue a la vista.
+    QTextCursor finalDelDocumento(respuesta->document());
+    finalDelDocumento.movePosition(QTextCursor::End);
+    finalDelDocumento.insertText("\n\n" + describirMaterialEnviado(consultaEnCurso, lineaDeLaConsultaEnCurso));
     terminarConsulta("Respuesta del modelo local. Puede contener errores: compárala con la documentación citada.");
 }
 
 void PanelAsistente::terminarConsulta(const QString& textoDeEstado) {
     estado->setText(textoDeEstado);
     botonPreguntar->setEnabled(true);
+}
+
+void PanelAsistente::fallarConsulta(const QString& textoDeEstado) {
+    respuesta->clear();
+    terminarConsulta(textoDeEstado);
 }
