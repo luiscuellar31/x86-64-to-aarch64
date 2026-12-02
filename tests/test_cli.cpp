@@ -354,6 +354,9 @@ static void probarCorpusInvalidoSinSobrescribir(const std::string& rutaSalida) {
         assert(AnalizadorCLI::ejecutar(opciones, flujoSalida, flujoError) == 1);
         assert(flujoSalida.str().empty());
         assert(flujoError.str().find(caso.diagnosticoEsperado) != std::string::npos);
+        // Cada rechazo se acompaña de su categoria y de una sugerencia.
+        assert(flujoError.str().find("    categoria: ") != std::string::npos);
+        assert(flujoError.str().find("    sugerencia: ") != std::string::npos);
 
         std::ifstream archivoPreservado(rutaSalida);
         assert(archivoPreservado.is_open());

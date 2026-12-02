@@ -176,7 +176,7 @@ int AnalizadorCLI::ejecutar(const OpcionesCLI& opciones, std::ostream& salida, s
     if (!resultado.esExitoso()) {
         error << "Error en la traduccion de \"" << opciones.archivoEntrada << "\":\n";
         for (const auto& diagnostico : resultado.diagnosticos) {
-            error << "  " << diagnostico.formatear() << "\n";
+            error << "  " << diagnostico.formatearConAyuda() << "\n";
         }
         return 1;
     }

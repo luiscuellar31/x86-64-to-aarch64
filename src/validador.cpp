@@ -2,6 +2,7 @@
 #include "analisis_flags.hpp"
 #include "analisis_pila.hpp"
 #include "codificacion_aarch64.hpp"
+#include "instrucciones_excluidas.hpp"
 #include "tabla_registros.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -361,6 +362,20 @@ static bool validarOperacionConDestinoRegistro(const Instruccion& instruccion, G
     return false;
 }
 
+static Diagnostico crearErrorDeInstruccionExcluida(const Instruccion& instruccion) {
+    // Una instruccion construida sin texto, desde la biblioteca, no tiene mnemonico que nombrar.
+    if (instruccion.mnemonico.empty()) {
+        return Diagnostico::crearError(CodigosDiagnostico::kInstruccionDesconocida, instruccion.numeroLinea,
+                                       "instruccion no soportada o desconocida");
+    }
+
+    Diagnostico diagnostico = Diagnostico::crearError(
+        CodigosDiagnostico::kInstruccionDesconocida, instruccion.numeroLinea,
+        "la instruccion '" + instruccion.mnemonico + "' no pertenece al subconjunto soportado");
+    diagnostico.ayuda = explicarInstruccionExcluida(instruccion);
+    return diagnostico;
+}
+
 bool Validador::validarInstruccion(const Instruccion& instruccion, GestorDiagnosticos& gestor) {
     if (instruccion.errorSintactico.has_value()) {
         gestor.agregar(*instruccion.errorSintactico);
@@ -394,8 +409,7 @@ bool Validador::validarInstruccion(const Instruccion& instruccion, GestorDiagnos
         case CodigoOperacion::Cmp:
             return validarOperacionConDestinoRegistro(instruccion, gestor);
         case CodigoOperacion::Desconocido:
-            gestor.agregarError(CodigosDiagnostico::kInstruccionDesconocida, instruccion.numeroLinea,
-                                "instruccion no soportada o desconocida");
+            gestor.agregar(crearErrorDeInstruccionExcluida(instruccion));
             return false;
         default:
             gestor.agregarError(CodigosDiagnostico::kInstruccionDesconocida, instruccion.numeroLinea,

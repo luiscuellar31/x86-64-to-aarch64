@@ -29,6 +29,7 @@ add_library(traductor_nucleo STATIC
     src/diagnostico.cpp
     src/resultado_traduccion.cpp
     src/codificacion_aarch64.cpp
+    src/instrucciones_excluidas.cpp
     src/flujo_control.cpp
     src/analisis_flags.cpp
     src/analisis_pila.cpp

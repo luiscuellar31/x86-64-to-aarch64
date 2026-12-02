@@ -165,6 +165,59 @@ void probarInstruccionDesconocida() {
     std::cout << "  -> Exito en rechazo de instruccion desconocida.\n";
 }
 
+void probarFamiliaDeLaInstruccionExcluida() {
+    std::cout << "[Test] Probando que una instruccion excluida informe su familia y una sugerencia...\n";
+
+    struct CasoExcluido {
+        std::string texto;
+        std::string mnemonico;
+        std::string categoria;
+    };
+    const std::vector<CasoExcluido> casos = {
+        {"vmovaps ymm0, ymm1", "vmovaps", "AVX (SIMD)"},
+        {"vaddps xmm0, xmm1, xmm2", "vaddps", "AVX (SIMD)"},
+        {"movaps xmm0, xmm1", "movaps", "SSE (coma flotante y SIMD)"},
+        {"ADDSD XMM0, [rbp]", "addsd", "SSE (coma flotante y SIMD)"},
+        {"fld [rbp]", "fld", "x87 (coma flotante)"},
+        {"fld1", "fld1", "x87 (coma flotante)"},
+        {"ja fin", "ja", "Salto sin signo"},
+        {"jz fin", "jz", "Alias de un salto soportado"},
+        {"inc rax", "inc", "Aritmetica fuera del subconjunto"},
+        {"imul rax, rbx", "imul", "Aritmetica fuera del subconjunto"},
+        {"shl rax, 2", "shl", "Desplazamiento o rotacion"},
+        {"cmovg rax, rbx", "cmovg", "Movimiento condicional"},
+        {"global inicio", "global", "Directiva de ensamblador"},
+        {"instruccion_inventada rax", "instruccion_inventada", "Mnemonico desconocido"}
+    };
+    for (const auto& caso : casos) {
+        GestorDiagnosticos gestor;
+        Instruccion instruccion = AnalizadorSintactico::analizarTexto(caso.texto, 7);
+        assert(instruccion.mnemonico == caso.mnemonico);
+        assert(!Validador::validarInstruccion(instruccion, gestor));
+
+        const Diagnostico& diagnostico = gestor.obtenerTodos()[0];
+        assert(diagnostico.codigo == CodigosDiagnostico::kInstruccionDesconocida);
+        assert(diagnostico.numeroLinea == 7);
+        assert(diagnostico.mensaje == "la instruccion '" + caso.mnemonico + "' no pertenece al subconjunto soportado");
+        assert(diagnostico.ayuda.categoria == caso.categoria);
+        assert(!diagnostico.ayuda.sugerencia.empty());
+    }
+
+    // La sugerencia de inc propone la forma soportada.
+    GestorDiagnosticos gestorInc;
+    Validador::validarInstruccion(AnalizadorSintactico::analizarTexto("inc rax", 1), gestorInc);
+    assert(gestorInc.obtenerTodos()[0].ayuda.sugerencia.find("add reg, 1") != std::string::npos);
+
+    // Una instruccion soportada conserva su mnemonico; una etiqueta pura no tiene.
+    assert(AnalizadorSintactico::analizarTexto("MOV RBX, RAX", 1).mnemonico == "mov");
+    assert(AnalizadorSintactico::analizarTexto("inicio:", 1).mnemonico.empty());
+
+    // Sin mnemonico que nombrar, el diagnostico usa la orientacion general del codigo.
+    GestorDiagnosticos gestorSinTexto;
+    assert(!Validador::validarInstruccion(Instruccion(CodigoOperacion::Desconocido, 3), gestorSinTexto));
+    assert(gestorSinTexto.obtenerTodos()[0].ayuda.categoria == "Instruccion fuera del subconjunto");
+}
+
 void probarEtiquetasNoDefinidas() {
     std::cout << "[Test] Probando rechazo de saltos a etiquetas no definidas (E040)...\n";
 
@@ -597,6 +650,7 @@ int main() {
     probarExcesoOperandos();
     probarFaltaOperandos();
     probarInstruccionDesconocida();
+    probarFamiliaDeLaInstruccionExcluida();
     probarEtiquetasNoDefinidas();
     probarMemoriaLocal();
     probarInstruccionesStack();

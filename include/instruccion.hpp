@@ -117,6 +117,9 @@ struct Instruccion {
     std::vector<Operando> operandos;
     int numeroLinea;
     std::string etiqueta; // Nombre de etiqueta asociada o definida en esta linea
+    // Mnemonico tal como se escribio, en minusculas. Permite nombrar en el diagnostico una
+    // instruccion que codigoOperacion solo registra como Desconocido. Vacio en una etiqueta pura.
+    std::string mnemonico;
     std::optional<Diagnostico> errorSintactico; // Primer error de parseo de esta linea
 
     Instruccion(CodigoOperacion codigo, int linea = 1);

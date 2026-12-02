@@ -220,9 +220,10 @@ Instruccion AnalizadorSintactico::analizarTokens(const std::vector<Token>& token
         return invalida;
     }
 
-    CodigoOperacion codigoOperacion = textoACodigoOperacion(aMinusculas(tokenMnemonico.texto));
-    Instruccion instruccion(codigoOperacion, numeroLinea);
+    std::string mnemonico = aMinusculas(tokenMnemonico.texto);
+    Instruccion instruccion(textoACodigoOperacion(mnemonico), numeroLinea);
     instruccion.etiqueta = etiqueta;
+    instruccion.mnemonico = mnemonico;
     indice++;
 
     // Un token pegado al mnemonico, como en "mov[rbp], rax", empieza justo en la columna donde este termina.

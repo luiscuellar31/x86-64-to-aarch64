@@ -62,10 +62,47 @@ void probarGestorDiagnosticos() {
     std::cout << "  -> Exito en comportamiento de GestorDiagnosticos.\n";
 }
 
+void probarAyudaDeDiagnostico() {
+    std::cout << "[Test] Probando la categoria y la sugerencia de los diagnosticos...\n";
+
+    // Cada codigo del proyecto tiene una orientacion general.
+    for (const auto& codigo : {CodigosDiagnostico::kInstruccionDesconocida,
+                               CodigosDiagnostico::kFormaOperandoNoSoportada,
+                               CodigosDiagnostico::kRegistroNoSoportado64Bit, CodigosDiagnostico::kExcesoOperandos,
+                               CodigosDiagnostico::kFaltanOperandos, CodigosDiagnostico::kInmediatoInvalido,
+                               CodigosDiagnostico::kOperandoNoCodificable, CodigosDiagnostico::kSintaxisInvalida,
+                               CodigosDiagnostico::kEtiquetaNoDefinida, CodigosDiagnostico::kEtiquetaDuplicada,
+                               CodigosDiagnostico::kEtiquetaReservada, CodigosDiagnostico::kFlagsSinCmp,
+                               CodigosDiagnostico::kPilaNoEquivalente}) {
+        AyudaDeDiagnostico ayuda = ayudaDeDiagnostico(codigo);
+        assert(!ayuda.categoria.empty());
+        assert(!ayuda.sugerencia.empty());
+    }
+
+    // El diagnostico parte de la orientacion de su codigo y la muestra en dos lineas propias.
+    Diagnostico duplicada = Diagnostico::crearError(CodigosDiagnostico::kEtiquetaDuplicada, 7,
+                                                    "etiqueta 'fin' definida mas de una vez");
+    assert(duplicada.ayuda.categoria == "Etiqueta duplicada");
+    assert(duplicada.formatearConAyuda() ==
+           "linea 7: [E041] ERROR: etiqueta 'fin' definida mas de una vez\n"
+           "    categoria: Etiqueta duplicada\n"
+           "    sugerencia: use un nombre distinto para cada etiqueta");
+    // La primera linea es la de siempre.
+    assert(duplicada.formatearConAyuda().rfind(duplicada.formatear(), 0) == 0);
+
+    // Un codigo sin orientacion registrada se muestra en una sola linea.
+    Diagnostico sinAyuda = Diagnostico::crearAdvertencia("W002", 10, "etiqueta declarada pero no utilizada");
+    assert(sinAyuda.ayuda.categoria.empty() && sinAyuda.ayuda.sugerencia.empty());
+    assert(sinAyuda.formatearConAyuda() == sinAyuda.formatear());
+
+    std::cout << "  -> Exito en la orientacion de los diagnosticos.\n";
+}
+
 int main() {
     std::cout << "=== Pruebas unitarias de Diagnosticos Estructurados ===\n";
     probarFormateoDiagnostico();
     probarGestorDiagnosticos();
+    probarAyudaDeDiagnostico();
     std::cout << "Todas las pruebas de diagnosticos pasaron con exito.\n";
     return 0;
 }

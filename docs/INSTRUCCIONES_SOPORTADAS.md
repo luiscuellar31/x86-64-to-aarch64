@@ -51,7 +51,7 @@ El traductor opera **únicamente con registros y operaciones enteras de 64 bits*
 
 ## 3. Instrucciones fuera del subconjunto soportado
 
-Las siguientes instrucciones no tienen reglas de traducción implementadas y se rechazan como no soportadas (`E001`):
+Las siguientes instrucciones no tienen reglas de traducción implementadas y se rechazan como no soportadas (`E001`). El diagnóstico nombra la instrucción, indica su familia y propone una alternativa cuando existe, como `add reg, 1` en lugar de `inc`:
 - Operaciones aritméticas adicionales (`imul`, `idiv`, `inc`, `dec`, `neg`).
 - Operaciones de desplazamiento y rotación (`shl`, `shr`, `sar`).
 - Comparaciones y saltos sin signo (`ja`, `jb`, `jae`, `jbe`).

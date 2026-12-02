@@ -38,6 +38,19 @@ namespace CodigosDiagnostico {
 }
 
 /**
+ * @brief Orientación que acompaña a un diagnóstico: a qué clase de problema pertenece y cómo resolverlo.
+ */
+struct AyudaDeDiagnostico {
+    std::string categoria;
+    std::string sugerencia;
+};
+
+/**
+ * @brief Orientación general de un código de diagnóstico. Vacía si el código no tiene ninguna registrada.
+ */
+AyudaDeDiagnostico ayudaDeDiagnostico(const std::string& codigo);
+
+/**
  * @brief Estructura que describe un diagnóstico de compilación o traducción con ubicación precisa.
  */
 struct Diagnostico {
@@ -46,6 +59,8 @@ struct Diagnostico {
     int numeroLinea;
     int numeroColumna;
     std::string mensaje;
+    // Parte de la orientación general de su código; quien lo crea puede precisarla.
+    AyudaDeDiagnostico ayuda;
 
     Diagnostico(SeveridadDiagnostico nivel, const std::string& codigoError,
                 int linea, const std::string& textoMensaje, int columna = 0);
@@ -59,6 +74,9 @@ struct Diagnostico {
 
     // Formatea el diagnóstico en formato estándar (ej. "linea 4:1: [E001] ERROR: mensaje")
     std::string formatear() const;
+
+    // Igual que formatear, seguido de una línea para la categoría y otra para la sugerencia
+    std::string formatearConAyuda() const;
 };
 
 /**
