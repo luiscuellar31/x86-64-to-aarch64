@@ -1,9 +1,11 @@
 #include "ventana_traductor.hpp"
 #include <QApplication>
 #include <QFile>
+#include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QTextBlock>
 #include <cassert>
 #include <iostream>
 
@@ -19,6 +21,10 @@ static void escribirArchivo(const QString& ruta, const QByteArray& contenido) {
     QFile archivo(ruta);
     assert(archivo.open(QIODevice::WriteOnly));
     assert(archivo.write(contenido) == contenido.size());
+}
+
+static void moverCursorALinea(QPlainTextEdit* editor, int linea) {
+    editor->setTextCursor(QTextCursor(editor->document()->findBlockByNumber(linea - 1)));
 }
 
 int main(int argc, char* argv[]) {
@@ -45,6 +51,21 @@ int main(int argc, char* argv[]) {
     assert(explicaciones->toPlainText().contains("ARITH_ADD_IMM"));
     assert(guardar->isEnabled());
 
+    // Correspondencia visual: el cursor queda en la linea 1 tras cargar el texto.
+    auto* detalle = ventana.findChild<QLabel*>("detalleDeLinea");
+    assert(detalle);
+    assert(salida->extraSelections().size() == 1);
+    assert(salida->extraSelections()[0].cursor.blockNumber() == 0);
+    assert(detalle->text().contains("MOV_REG_IMM"));
+    moverCursorALinea(entrada, 2);
+    assert(entrada->extraSelections().size() == 1);
+    assert(entrada->extraSelections()[0].cursor.blockNumber() == 1);
+    assert(salida->extraSelections().size() == 1);
+    assert(salida->extraSelections()[0].cursor.blockNumber() == 1);
+    assert(detalle->text().contains("Línea 2") && detalle->text().contains("ARITH_ADD_IMM"));
+    // Mover el cursor no es una edicion: la traduccion sigue vigente.
+    assert(salida->toPlainText() == codigoEsperado && guardar->isEnabled());
+
     QTemporaryDir carpeta;
     assert(carpeta.isValid());
     QString rutaSalida = carpeta.filePath("salida árm.s");
@@ -63,6 +84,8 @@ int main(int argc, char* argv[]) {
     assert(explicaciones->toPlainText().contains("No se pudo guardar"));
 
     entrada->appendPlainText("; cambio de entrada");
+    assert(salida->extraSelections().isEmpty() && entrada->extraSelections().isEmpty());
+    assert(!detalle->text().contains("regla"));
     assert(salida->toPlainText().isEmpty());
     assert(explicaciones->toPlainText().isEmpty());
     assert(!guardar->isEnabled());
@@ -74,6 +97,9 @@ int main(int argc, char* argv[]) {
     assert(salida->toPlainText().isEmpty());
     assert(!guardar->isEnabled());
     assert(explicaciones->toPlainText().contains("linea 2: [E021]"));
+    // Una traduccion rechazada no deja correspondencias.
+    moverCursorALinea(entrada, 2);
+    assert(salida->extraSelections().isEmpty() && !detalle->text().contains("regla"));
 
     QString rutaEntrada = carpeta.filePath("entrada x86.s");
     escribirArchivo(rutaEntrada, "; Comentario\nmov rax, 7\nret\n");
@@ -101,9 +127,24 @@ int main(int argc, char* argv[]) {
     traducir->click();
     assert(salida->toPlainText().isEmpty() && !guardar->isEnabled());
 
+    // Un comentario no tiene correspondencia; un call corresponde a tres lineas AArch64.
+    entrada->setPlainText("; comentario\nmov rax, 7\ncall f\nret\nf: ret\n");
+    traducir->click();
+    assert(salida->extraSelections().isEmpty() && !detalle->text().contains("regla"));
+    moverCursorALinea(entrada, 3);
+    assert(salida->extraSelections().size() == 3);
+    assert(salida->extraSelections()[0].cursor.blockNumber() == 1);
+    assert(salida->extraSelections()[1].cursor.blockNumber() == 2);
+    assert(salida->extraSelections()[2].cursor.blockNumber() == 3);
+    assert(detalle->text().contains("Línea 3") && detalle->text().contains("CALL_DIRECT"));
+    moverCursorALinea(entrada, 5);
+    assert(salida->extraSelections().size() == 1);
+    assert(salida->extraSelections()[0].cursor.blockNumber() == 5);
+
     if (argc == 2) {
-        entrada->setPlainText("mov rax, 42\nadd rax, 8\nret\n");
+        entrada->setPlainText("mov rax, 42\ncall doble\nret\ndoble: add rax, rax\nret\n");
         traducir->click();
+        moverCursorALinea(entrada, 2);
         ventana.show();
         aplicacion.processEvents();
         assert(ventana.grab().save(QString::fromLocal8Bit(argv[1])));

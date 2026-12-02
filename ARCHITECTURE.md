@@ -23,7 +23,7 @@ El procesamiento de una instrucción sigue una secuencia lineal y desacoplada:
 
 Cada instrucción de origen conserva un único `MapeoTraduccion`, que registra todas sus líneas destino. Las etiquetas acompañantes se conservan en la primera instrucción de la secuencia. La IR destino y las explicaciones incluyen también las operaciones de preservación del enlace, de modo que CLI, interfaz gráfica y pruebas consuman la misma transformación.
 
-La ventana opcional `VentanaTraductor`, en `src/gui/`, usa Qt Widgets y llama directamente a `Traductor::traducir`. Muestra el código generado, las explicaciones formateadas y los diagnósticos de `ResultadoTraduccion`. Conserva la carga y el guardado en la interfaz, y descarta la salida anterior cuando cambia la entrada. Qt se enlaza únicamente con los ejecutables gráficos; `traductor_nucleo` permanece independiente de esa biblioteca.
+La ventana opcional `VentanaTraductor`, en `src/gui/`, usa Qt Widgets y llama directamente a `Traductor::traducir`. Muestra el código generado, las explicaciones formateadas y los diagnósticos de `ResultadoTraduccion`. Con los mapeos de ese mismo resultado resalta las líneas AArch64 que corresponden a la línea x86-64 del cursor y muestra la regla aplicada. Conserva la carga y el guardado en la interfaz, y descarta la salida anterior cuando cambia la entrada. Qt se enlaza únicamente con los ejecutables gráficos; `traductor_nucleo` permanece independiente de esa biblioteca.
 
 ---
 

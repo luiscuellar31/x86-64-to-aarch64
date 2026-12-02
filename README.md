@@ -42,7 +42,7 @@ El núcleo del traductor se encuentra desacoplado como la biblioteca estática `
 
 La CLI permite traducir archivos, guardar el resultado y consultar ayuda, versión, explicaciones y representaciones intermedias. El análisis sintáctico exige comas entre operandos, expresiones completas y literales numéricos dentro del rango de `int64_t`.
 
-La interfaz gráfica presenta la entrada x86-64 junto a la salida AArch64, con acciones para traducir, limpiar, cargar la entrada y guardar la salida. El panel inferior muestra las explicaciones y los diagnósticos del mismo núcleo.
+La interfaz gráfica presenta la entrada x86-64 junto a la salida AArch64, con acciones para traducir, limpiar, cargar la entrada y guardar la salida. Resalta las líneas AArch64 que corresponden a la línea x86-64 del cursor. El panel inferior muestra las explicaciones y los diagnósticos del mismo núcleo.
 
 El validador comprueba registros y accesos a memoria de 64 bits, bases locales `rbp`/`rsp`, usos permitidos de `rsp` y etiquetas con una única definición. Después sigue todos los caminos de ejecución para comprobar las flags que consulta cada salto y el uso de la pila. Las restricciones se detallan en [SINTAXIS_ENTRADA.md](docs/SINTAXIS_ENTRADA.md).
 
@@ -167,11 +167,13 @@ cmake --build build-gui
 
 La entrada admite edición y carga de archivos UTF-8. **Traducir** llama a `Traductor::traducir`; la salida y el panel inferior son de sólo lectura. **Limpiar** vacía los paneles. **Guardar** escribe únicamente la salida actual mediante `QSaveFile`, que reemplaza el archivo al completar la escritura. Si falla la lectura, se conserva la entrada anterior; si cambia la entrada o se rechaza una traducción, se borra el resultado anterior y se deshabilita Guardar para evitar guardar una salida desactualizada.
 
+Después de traducir, al mover el cursor por la entrada se resaltan la línea x86-64 actual y las líneas AArch64 que le corresponden, y bajo los paneles aparece la regla aplicada con su explicación. Un `call` resalta sus tres instrucciones. Los comentarios y las líneas vacías no tienen correspondencia. Al editar la entrada, el resaltado desaparece junto con la salida.
+
 Cargar y Limpiar conservan el historial de deshacer del editor: se puede recuperar la entrada anterior con Deshacer. La recuperación vuelve a requerir una traducción para generar y guardar la salida correspondiente.
 
 La ventana indica que los programas fuera del subconjunto se rechazan con un diagnóstico. Produce ensamblador textual con el alcance descrito en [METRICAS.md](docs/METRICAS.md). Las explicaciones y los diagnósticos proceden del núcleo; la interfaz no contiene reglas de traducción.
 
-Con `CONSTRUIR_GUI=ON`, CTest añade `TestVentanaTraductor`, que comprueba los paneles, traducción, rechazo, invalidación de resultados, carga y guardado. Se ejecuta con `QT_QPA_PLATFORM=offscreen` y genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual. Los diálogos nativos de selección de archivos requieren comprobación manual.
+Con `CONSTRUIR_GUI=ON`, CTest añade `TestVentanaTraductor`, que comprueba los paneles, traducción, rechazo, invalidación de resultados, correspondencia entre líneas, carga y guardado. Se ejecuta con `QT_QPA_PLATFORM=offscreen` y genera `ventana_traductor.png` en el directorio de construcción para revisar la distribución visual. Los diálogos nativos de selección de archivos requieren comprobación manual.
 
 ### Uso de la herramienta CLI
 

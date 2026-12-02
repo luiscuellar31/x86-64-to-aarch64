@@ -9,7 +9,34 @@
 #include <QPushButton>
 #include <QSaveFile>
 #include <QSplitter>
+#include <QTextBlock>
+#include <QTextEdit>
 #include <QVBoxLayout>
+#include <vector>
+
+static const char* kTextoSinCorrespondencia =
+    "Coloca el cursor en una línea x86-64 traducida para ver las líneas AArch64 que le corresponden.";
+
+// Pinta el fondo de las lineas indicadas, numeradas desde 1, y quita el resaltado anterior.
+static void resaltarLineas(QPlainTextEdit* editor, const std::vector<int>& lineas) {
+    // Translucido, para que el texto resaltado siga leyendose con tema claro u oscuro.
+    QColor colorDeFondo = editor->palette().color(QPalette::Highlight);
+    colorDeFondo.setAlpha(80);
+
+    QList<QTextEdit::ExtraSelection> resaltados;
+    for (int linea : lineas) {
+        QTextBlock bloque = editor->document()->findBlockByNumber(linea - 1);
+        if (!bloque.isValid()) {
+            continue;
+        }
+        QTextEdit::ExtraSelection resaltado;
+        resaltado.cursor = QTextCursor(bloque);
+        resaltado.format.setBackground(colorDeFondo);
+        resaltado.format.setProperty(QTextFormat::FullWidthSelection, true);
+        resaltados.append(resaltado);
+    }
+    editor->setExtraSelections(resaltados);
+}
 
 static QWidget* crearPanel(const QString& titulo, QPlainTextEdit* editor) {
     auto* panel = new QWidget;
@@ -87,12 +114,17 @@ void VentanaTraductor::organizarVentana() {
         "sus flags, su uso de la pila o sus inmediatos se rechaza con un diagnóstico.", this);
     restricciones->setWordWrap(true);
 
+    detalleDeLinea = new QLabel(kTextoSinCorrespondencia, this);
+    detalleDeLinea->setObjectName("detalleDeLinea");
+    detalleDeLinea->setWordWrap(true);
+
     auto* etiquetaExplicaciones = new QLabel("&Explicaciones y diagnósticos", this);
     etiquetaExplicaciones->setBuddy(explicaciones);
 
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(restricciones);
     layout->addWidget(paneles, 3);
+    layout->addWidget(detalleDeLinea);
     layout->addLayout(acciones);
     layout->addWidget(etiquetaExplicaciones);
     layout->addWidget(explicaciones, 1);
@@ -104,12 +136,43 @@ void VentanaTraductor::conectarAcciones() {
     connect(botonCargar, &QPushButton::clicked, this, &VentanaTraductor::elegirEntrada);
     connect(botonGuardar, &QPushButton::clicked, this, &VentanaTraductor::elegirSalida);
     connect(entradaX86, &QPlainTextEdit::textChanged, this, &VentanaTraductor::invalidarResultado);
+    connect(entradaX86, &QPlainTextEdit::cursorPositionChanged, this, &VentanaTraductor::actualizarCorrespondencia);
 }
 
 void VentanaTraductor::invalidarResultado() {
     salidaAArch64->clear();
     explicaciones->clear();
     botonGuardar->setEnabled(false);
+    // Los mapeos anteriores numeran lineas de un texto que ya cambio.
+    resultadoVigente = ResultadoTraduccion();
+    actualizarCorrespondencia();
+}
+
+void VentanaTraductor::actualizarCorrespondencia() {
+    int lineaX86 = entradaX86->textCursor().blockNumber() + 1;
+    const MapeoTraduccion* mapeo = resultadoVigente.buscarMapeoPorLineaX86(lineaX86);
+
+    // Comentarios, lineas vacias y entradas sin traducir no tienen correspondencia.
+    if (mapeo == nullptr) {
+        resaltarLineas(entradaX86, {});
+        resaltarLineas(salidaAArch64, {});
+        detalleDeLinea->setText(kTextoSinCorrespondencia);
+        return;
+    }
+
+    resaltarLineas(entradaX86, {lineaX86});
+    resaltarLineas(salidaAArch64, mapeo->lineasDestinoAArch64);
+
+    // Desplaza la salida hasta la primera linea resaltada; el foco sigue en la entrada.
+    if (!mapeo->lineasDestinoAArch64.empty()) {
+        int primeraLinea = mapeo->lineasDestinoAArch64.front();
+        QTextBlock primerBloque = salidaAArch64->document()->findBlockByNumber(primeraLinea - 1);
+        salidaAArch64->setTextCursor(QTextCursor(primerBloque));
+    }
+
+    detalleDeLinea->setText(QString("Línea %1 → regla %2: %3")
+        .arg(lineaX86)
+        .arg(QString::fromStdString(mapeo->reglaId), QString::fromStdString(mapeo->explicacionCorta)));
 }
 
 void VentanaTraductor::traducir() {
@@ -119,10 +182,12 @@ void VentanaTraductor::traducir() {
         salidaAArch64->setPlainText(QString::fromStdString(resultado.codigoGenerado));
         explicaciones->setPlainText(QString::fromStdString(resultado.explicacionesFormateadas()));
         botonGuardar->setEnabled(!resultado.codigoGenerado.empty());
+        resultadoVigente = resultado;
     }
     for (const auto& diagnostico : resultado.diagnosticos) {
         explicaciones->appendPlainText(QString::fromStdString(diagnostico.formatear()));
     }
+    actualizarCorrespondencia();
 }
 
 void VentanaTraductor::limpiar() {
