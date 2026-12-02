@@ -34,6 +34,17 @@ void probarResultadoExitosoConMapeos() {
     const MapeoTraduccion* noEncontrado = resultado.buscarMapeoPorLineaX86(99);
     assert(noEncontrado == nullptr);
 
+    // Consulta inversa: una linea x86 puede haber generado varias lineas AArch64
+    MapeoTraduccion mapeoLlamada(3, "CALL_DIRECT", "Llamada con preservacion del enlace");
+    mapeoLlamada.lineasDestinoAArch64 = {3, 4, 5};
+    resultado.agregarMapeo(mapeoLlamada);
+    assert(resultado.buscarMapeoPorLineaAArch64(2)->reglaId == "RET_SIMPLE");
+    for (int lineaAArch64 : {3, 4, 5}) {
+        assert(resultado.buscarMapeoPorLineaAArch64(lineaAArch64)->lineaOrigenX86 == 3);
+    }
+    assert(resultado.buscarMapeoPorLineaAArch64(0) == nullptr);
+    assert(resultado.buscarMapeoPorLineaAArch64(6) == nullptr);
+
     std::cout << "  -> Exito en resultado y consulta de mapeos.\n";
 }
 

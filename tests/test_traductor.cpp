@@ -1,5 +1,7 @@
 #include <iostream>
 #include <cassert>
+#include <string>
+#include <utility>
 #include <vector>
 #include "traductor.hpp"
 
@@ -657,6 +659,47 @@ void probarSecuenciaDeLlamadaConEtiqueta() {
     assert(programa.mapeos[2].lineasDestinoAArch64 == std::vector<int>({5}));
 }
 
+static void comprobarRegistros(const MapeoTraduccion& mapeo,
+                               const std::vector<std::pair<std::string, std::string>>& esperados) {
+    assert(mapeo.registrosUsados.size() == esperados.size());
+    for (size_t indice = 0; indice < esperados.size(); ++indice) {
+        assert(mapeo.registrosUsados[indice].registroX86 == esperados[indice].first);
+        assert(mapeo.registrosUsados[indice].registroAArch64 == esperados[indice].second);
+    }
+}
+
+void probarRegistrosUsadosEnLosMapeos() {
+    std::cout << "[Test] Probando los registros que cada mapeo informa...\n";
+
+    ResultadoTraduccion resultado = Traductor::traducir(
+        "push rbp\n"
+        "mov rbp, rsp\n"
+        "sub rsp, 16\n"
+        "ADD RAX, RBX\n"
+        "xor rcx, rcx\n"
+        "mov [rbp - 8], rdx\n"
+        "mov r8, 5\n"
+        "call f\n"
+        "mov rsp, rbp\n"
+        "pop rbp\n"
+        "ret\n"
+        "f: ret\n");
+    assert(resultado.esExitoso());
+
+    comprobarRegistros(resultado.mapeos[0], {{"rbp", "x29"}});
+    comprobarRegistros(resultado.mapeos[1], {{"rbp", "x29"}, {"rsp", "sp"}});
+    comprobarRegistros(resultado.mapeos[2], {{"rsp", "sp"}});
+    comprobarRegistros(resultado.mapeos[3], {{"rax", "x0"}, {"rbx", "x19"}});
+    // El mismo registro en los dos operandos se informa una sola vez.
+    comprobarRegistros(resultado.mapeos[4], {{"rcx", "x4"}});
+    // En un acceso a memoria cuenta el registro base.
+    comprobarRegistros(resultado.mapeos[5], {{"rbp", "x29"}, {"rdx", "x3"}});
+    comprobarRegistros(resultado.mapeos[6], {{"r8", "x5"}});
+    // call y ret no tienen operandos de registro.
+    comprobarRegistros(resultado.mapeos[7], {});
+    comprobarRegistros(resultado.mapeos[10], {});
+}
+
 int main() {
     std::cout << "=== Pruebas de Traduccion de Extremo a Extremo ===\n";
     probarTraduccionMovimiento();
@@ -674,6 +717,7 @@ int main() {
     probarLlamadasSucesivasYAnidadas();
     probarSecuenciaDeLlamadaConEtiqueta();
     probarTraduccionConEtiquetas();
+    probarRegistrosUsadosEnLosMapeos();
     probarTraduccionSinInstrucciones();
     probarRechazoProgramasInvalidos();
     std::cout << "Todas las pruebas del traductor pasaron con exito.\n";

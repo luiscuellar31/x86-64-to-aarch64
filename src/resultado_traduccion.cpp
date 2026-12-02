@@ -40,6 +40,17 @@ const MapeoTraduccion* ResultadoTraduccion::buscarMapeoPorLineaX86(int lineaX86)
     return nullptr;
 }
 
+const MapeoTraduccion* ResultadoTraduccion::buscarMapeoPorLineaAArch64(int lineaAArch64) const {
+    for (const auto& mapeo : mapeos) {
+        for (int lineaDestino : mapeo.lineasDestinoAArch64) {
+            if (lineaDestino == lineaAArch64) {
+                return &mapeo;
+            }
+        }
+    }
+    return nullptr;
+}
+
 std::string ResultadoTraduccion::resumenFormateado() const {
     std::stringstream flujoSalida;
     flujoSalida << "=== Resultado de Traduccion ===\n";

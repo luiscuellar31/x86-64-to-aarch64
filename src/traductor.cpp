@@ -46,6 +46,35 @@ static std::string textoOrigenX86(const Instruccion& instruccion) {
     return texto;
 }
 
+// Registros x86-64 de los operandos de la instruccion, cada uno con su equivalente AArch64.
+static std::vector<CorrespondenciaRegistro> reunirRegistrosUsados(const Instruccion& instruccion) {
+    std::vector<CorrespondenciaRegistro> registros;
+    for (size_t indice = 0; indice < instruccion.cantidadOperandos(); ++indice) {
+        const Operando& operando = instruccion.operando(indice);
+
+        std::string registroX86;
+        if (operando.esRegistro()) {
+            registroX86 = normalizarNombreRegistro(operando.valor);
+        } else if (operando.esMemoria()) {
+            registroX86 = normalizarNombreRegistro(operando.memoria.registroBase);
+        } else {
+            continue;
+        }
+
+        // En "xor rax, rax" el registro aparece dos veces y se informa una sola.
+        bool yaIncluido = false;
+        for (const auto& registro : registros) {
+            if (registro.registroX86 == registroX86) {
+                yaIncluido = true;
+            }
+        }
+        if (!yaIncluido) {
+            registros.push_back({registroX86, obtenerEquivalenteAArch64(registroX86)});
+        }
+    }
+    return registros;
+}
+
 // Resultado de aplicar una regla de traduccion: las instrucciones AArch64 emitidas y su justificacion didactica.
 struct ReglaAplicada {
     std::vector<InstruccionAArch64> instrucciones;
@@ -374,6 +403,7 @@ std::vector<InstruccionAArch64> Traductor::traducirInstruccion(const Instruccion
     mapeoSalida.reglaId = reglaAplicada.reglaId;
     mapeoSalida.explicacionCorta = reglaAplicada.explicacion;
     mapeoSalida.codigoOrigen = textoOrigenX86(instruccion);
+    mapeoSalida.registrosUsados = reunirRegistrosUsados(instruccion);
     mapeoSalida.codigoDestino.clear();
     for (auto& instruccionDestino : secuencia) {
         if (!mapeoSalida.codigoDestino.empty()) {
