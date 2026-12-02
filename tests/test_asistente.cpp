@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "base_conocimiento.hpp"
+#include "medicion_recuperacion.hpp"
 #include "preguntas_evaluacion.hpp"
 #include "recuperador.hpp"
 #include "traductor.hpp"
@@ -349,6 +350,66 @@ void probarEmpatesDeLaBusqueda() {
     }
 }
 
+// Fragmentos que acompañan a cada pregunta. Los minimos de abajo se midieron con este valor.
+static const size_t kFragmentosParaElModelo = 5;
+// De las preguntas que citan una seccion, cuantas debe resolver la busqueda como minimo.
+// Son los valores medidos: si un cambio en la busqueda o en los documentos los baja, hay que revisarlo.
+static const int kMinimoConLaSeccionCitada = 17;
+static const int kMinimoConLosDatosEsperados = 23;
+
+void probarBusquedaConLasPreguntasDeEvaluacion() {
+    std::cout << "[Test] Probando la busqueda con las preguntas de evaluacion...\n";
+
+    Recuperador recuperador(cargarBaseDeConocimiento(kRaizDelProyecto));
+    std::vector<PreguntaDeEvaluacion> preguntas = leerPreguntasDeEvaluacion(
+        kRaizDelProyecto / "tests" / "asistente" / "preguntas_evaluacion.txt");
+
+    int preguntasConSeccion = 0;
+    int conLaSeccionCitada = 0;
+    int conLosDatosEsperados = 0;
+    for (const PreguntaDeEvaluacion& pregunta : preguntas) {
+        ResultadoDeBusqueda resultado = recuperador.buscar(pregunta.pregunta, kFragmentosParaElModelo);
+        assert(resultado.fragmentos.size() <= kFragmentosParaElModelo);
+
+        if (!pregunta.seccion.empty()) {
+            preguntasConSeccion++;
+            // Una pregunta con respuesta en la base nunca se queda sin fragmentos.
+            if (resultado.fragmentos.empty()) {
+                std::cout << "  [" << pregunta.id << "] la busqueda no devuelve ningun fragmento\n";
+            }
+            assert(!resultado.fragmentos.empty());
+            if (posicionDeLaSeccionCitada(pregunta, resultado) > 0) {
+                conLaSeccionCitada++;
+            }
+            if (losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosParaElModelo)) {
+                conLosDatosEsperados++;
+            }
+        }
+
+        // El termino que deja sin respuesta a una pregunta figura entre los desconocidos.
+        for (const std::string& ausente : pregunta.ausentes) {
+            for (const std::string& termino : extraerTerminos(ausente)) {
+                bool informado = false;
+                for (const std::string& desconocido : resultado.terminosDesconocidos) {
+                    if (desconocido == termino) {
+                        informado = true;
+                    }
+                }
+                if (!informado) {
+                    std::cout << "  [" << pregunta.id << "] '" << termino << "' no figura como desconocido\n";
+                }
+                assert(informado);
+            }
+        }
+    }
+
+    std::cout << "  -> De " << preguntasConSeccion << " preguntas con seccion citada, " << conLaSeccionCitada
+              << " la recuperan y " << conLosDatosEsperados << " reciben los datos esperados, con "
+              << kFragmentosParaElModelo << " fragmentos.\n";
+    assert(conLaSeccionCitada >= kMinimoConLaSeccionCitada);
+    assert(conLosDatosEsperados >= kMinimoConLosDatosEsperados);
+}
+
 int main() {
     std::cout << "=== Pruebas del asistente didactico: base de conocimiento, busqueda y evaluacion ===\n";
     probarDivisionEnFragmentos();
@@ -358,6 +419,7 @@ int main() {
     probarExtraccionDeTerminos();
     probarOrdenDeLaBusqueda();
     probarEmpatesDeLaBusqueda();
+    probarBusquedaConLasPreguntasDeEvaluacion();
     std::cout << "Todas las pruebas del asistente pasaron con exito.\n";
     return 0;
 }

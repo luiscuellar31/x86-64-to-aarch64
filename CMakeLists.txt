@@ -112,7 +112,10 @@ target_compile_definitions(test_cli PRIVATE
 
 # Comprueba la base de conocimiento, la busqueda y las preguntas de evaluacion del asistente.
 agregar_prueba(test_asistente TestAsistente)
-target_sources(test_asistente PRIVATE tests/asistente/preguntas_evaluacion.cpp)
+target_sources(test_asistente PRIVATE
+    tests/asistente/medicion_recuperacion.cpp
+    tests/asistente/preguntas_evaluacion.cpp
+)
 target_include_directories(test_asistente PRIVATE tests/asistente)
 target_link_libraries(test_asistente PRIVATE asistente)
 target_compile_definitions(test_asistente PRIVATE
@@ -250,6 +253,15 @@ add_test(NAME TestBaseConocimiento COMMAND ${CMAKE_COMMAND}
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/verificar_conocimiento.cmake"
 )
 set_tests_properties(TestBaseConocimiento PROPERTIES TIMEOUT 15)
+
+# Informe de la busqueda del asistente sobre las preguntas de evaluacion.
+add_executable(medir_recuperacion EXCLUDE_FROM_ALL
+    tests/asistente/medir_recuperacion.cpp
+    tests/asistente/medicion_recuperacion.cpp
+    tests/asistente/preguntas_evaluacion.cpp
+)
+target_include_directories(medir_recuperacion PRIVATE tests/asistente)
+target_link_libraries(medir_recuperacion PRIVATE asistente)
 
 add_executable(medir_corpus EXCLUDE_FROM_ALL tests/medir_corpus.cpp)
 target_link_libraries(medir_corpus PRIVATE traductor_nucleo)
