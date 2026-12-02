@@ -34,7 +34,7 @@ Si se habilita `CONSTRUIR_GUI`, se añade una prueba de la ventana. La medición
 
 ## Medición de referencia
 
-Medición del 1 de diciembre de 2026, con AppleClang 21 en macOS arm64 y ejecución x86-64 mediante Rosetta disponible. Las reglas del núcleo y la matriz corresponden a `0df2028`.
+Medición del 2 de diciembre de 2026, con AppleClang 21 en macOS arm64 y ejecución x86-64 mediante Rosetta disponible. Las reglas del núcleo y la matriz corresponden a `8e8fda0`.
 
 | Indicador | Resultado |
 | --- | ---: |
@@ -44,11 +44,11 @@ Medición del 1 de diciembre de 2026, con AppleClang 21 en macOS arm64 y ejecuci
 | Ejemplos válidos aceptados | 9 de 9 |
 | Funciones del experimento aceptadas | 7 de 7 |
 | Archivos inválidos rechazados | 19 de 19 |
-| Pruebas CTest aprobadas en Debug | 28 de 28 (100 %) |
-| Pruebas CTest aprobadas en Release con UBSan para el núcleo | 28 de 28 (100 %) |
+| Pruebas CTest aprobadas en Debug | 29 de 29 (100 %) |
+| Pruebas CTest aprobadas en Release con UBSan para el núcleo | 29 de 29 (100 %) |
 | Pruebas fallidas u omitidas en cada configuración | 0 |
 
-En cada configuración se ejecutaron once suites del núcleo y la CLI, nueve controles de ensamblado, una prueba nativa de llamadas y siete comparaciones funcionales. Estas últimas usan 16 pares de entradas, repetidos tres veces por función: 336 resultados comparados por configuración. Sus ejecutables auxiliares se compilan por separado para cada arquitectura; UBSan se aplica a la construcción del núcleo y sus suites.
+En cada configuración se ejecutaron once suites del núcleo y la CLI, nueve controles de ensamblado, una prueba nativa de llamadas, siete comparaciones funcionales y la comprobación de que la base de conocimiento coincide con el núcleo. Estas últimas usan 16 pares de entradas, repetidos tres veces por función: 336 resultados comparados por configuración. Sus ejecutables auxiliares se compilan por separado para cada arquitectura; UBSan se aplica a la construcción del núcleo y sus suites.
 
 Los informes del corpus de Debug y Release coinciden exactamente. Los resultados JUnit y los logs completos quedan en los respectivos directorios de construcción; esta tabla es una referencia fechada y debe actualizarse si cambian el corpus, la matriz o las pruebas.
 
