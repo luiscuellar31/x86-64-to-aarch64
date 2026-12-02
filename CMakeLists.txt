@@ -123,6 +123,7 @@ target_compile_definitions(test_cli PRIVATE
 # Comprueba la base de conocimiento, la busqueda y las preguntas de evaluacion del asistente.
 agregar_prueba(test_asistente TestAsistente)
 target_sources(test_asistente PRIVATE
+    tests/asistente/calificacion_respuesta.cpp
     tests/asistente/medicion_recuperacion.cpp
     tests/asistente/preguntas_evaluacion.cpp
 )
@@ -230,7 +231,7 @@ endif()
 
 option(CONSTRUIR_GUI "Construir la interfaz gráfica con Qt Widgets" OFF)
 if(CONSTRUIR_GUI)
-    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 
     add_executable(x86_64_to_aarch64_gui src/gui/main_gui.cpp src/gui/ventana_traductor.cpp)
     target_include_directories(x86_64_to_aarch64_gui PRIVATE src/gui)
@@ -244,6 +245,16 @@ if(CONSTRUIR_GUI)
     set_tests_properties(TestVentanaTraductor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
     conservar_assert(test_ventana_traductor)
     list(APPEND objetivosPrueba test_ventana_traductor)
+
+    # Pasa las preguntas de evaluacion por un modelo servido en el equipo. Usa la red de Qt
+    # para consultar al servicio, igual que lo hara la ventana.
+    add_executable(evaluar_modelo EXCLUDE_FROM_ALL
+        tests/asistente/evaluar_modelo.cpp
+        tests/asistente/calificacion_respuesta.cpp
+        tests/asistente/preguntas_evaluacion.cpp
+    )
+    target_include_directories(evaluar_modelo PRIVATE tests/asistente)
+    target_link_libraries(evaluar_modelo PRIVATE asistente Qt6::Network)
 endif()
 
 # Documentos de la base de conocimiento que se derivan del nucleo. El objetivo "conocimiento"

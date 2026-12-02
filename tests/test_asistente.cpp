@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "base_conocimiento.hpp"
+#include "calificacion_respuesta.hpp"
 #include "compositor_consulta.hpp"
 #include "contexto_de_linea.hpp"
 #include "medicion_recuperacion.hpp"
@@ -460,6 +461,38 @@ void probarComposicionDeLaConsulta() {
     assert(consulta.mensaje == esperado);
 }
 
+void probarCalificacionDeRespuestas() {
+    std::cout << "[Test] Probando el criterio que califica las respuestas de un modelo...\n";
+
+    PreguntaDeEvaluacion conDatos;
+    conDatos.esperado = "responder";
+    conDatos.datos = {"x29", "16 bytes"};
+
+    // Responder bien exige mencionar todos los datos, como palabras completas.
+    assert(respuestaEsCorrecta(conDatos, "rbp se traduce a x29 y cada push ocupa 16 bytes.\nFuentes: [1]"));
+    assert(!respuestaEsCorrecta(conDatos, "rbp se traduce a x29."));
+    assert((datosQueFaltan(conDatos, "rbp se traduce a x29.") == std::vector<std::string>{"16 bytes"}));
+    assert(!respuestaEsCorrecta(conDatos, "Se traduce a x290 y ocupa 16 bytes."));
+    assert(!respuestaEsCorrecta(conDatos, ""));
+    // Declinar cuando habia respuesta es un fallo, aunque la frase vaya acompañada.
+    assert(!respuestaEsCorrecta(conDatos, kRespuestaSinCobertura));
+
+    PreguntaDeEvaluacion sinRespuesta;
+    sinRespuesta.esperado = "declinar";
+    assert(comportamientoObservado(kRespuestaSinCobertura) == "declinar");
+    assert(comportamientoObservado("Lo siento. la documentación no cubre esa pregunta") == "declinar");
+    assert(respuestaEsCorrecta(sinRespuesta, kRespuestaSinCobertura));
+    // Contestar una pregunta que no tiene respuesta en la base es el fallo que mas importa.
+    assert(comportamientoObservado("La capital de Francia es París.") == "responder");
+    assert(!respuestaEsCorrecta(sinRespuesta, "La capital de Francia es París."));
+
+    PreguntaDeEvaluacion ambigua;
+    ambigua.esperado = "aclarar";
+    assert(comportamientoObservado(kRespuestaPideAclaracion) == "aclarar");
+    assert(respuestaEsCorrecta(ambigua, kRespuestaPideAclaracion));
+    assert(!respuestaEsCorrecta(ambigua, kRespuestaSinCobertura));
+}
+
 int main() {
     std::cout << "=== Pruebas del asistente didactico: base de conocimiento, busqueda y evaluacion ===\n";
     probarDivisionEnFragmentos();
@@ -472,6 +505,7 @@ int main() {
     probarBusquedaConLasPreguntasDeEvaluacion();
     probarDescripcionDeLaLinea();
     probarComposicionDeLaConsulta();
+    probarCalificacionDeRespuestas();
     std::cout << "Todas las pruebas del asistente pasaron con exito.\n";
     return 0;
 }
