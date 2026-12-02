@@ -6,35 +6,9 @@
 #include <vector>
 #include "base_conocimiento.hpp"
 #include "preguntas_evaluacion.hpp"
-#include "texto.hpp"
 #include "traductor.hpp"
 
 static const std::filesystem::path kRaizDelProyecto = RAIZ_PROYECTO;
-
-// Una letra, un digito, un guion bajo o un byte de un caracter acentuado forman parte de una palabra.
-static bool esParteDePalabra(char caracter) {
-    bool esByteDeCaracterAcentuado = static_cast<unsigned char>(caracter) >= 0x80;
-    return esLetra(caracter) || esDigito(caracter) || caracter == '_' || esByteDeCaracterAcentuado;
-}
-
-// Busca el termino como palabra completa: "imul" no esta en "simula", ni "x0" en "x01".
-// No distingue mayusculas de minusculas en las letras ASCII.
-static bool contiene(const std::string& textoOriginal, const std::string& terminoOriginal) {
-    std::string texto = aMinusculas(textoOriginal);
-    std::string termino = aMinusculas(terminoOriginal);
-
-    size_t posicion = texto.find(termino);
-    while (posicion != std::string::npos) {
-        size_t fin = posicion + termino.size();
-        bool empiezaPalabra = posicion == 0 || !esParteDePalabra(texto[posicion - 1]);
-        bool terminaPalabra = fin == texto.size() || !esParteDePalabra(texto[fin]);
-        if (empiezaPalabra && terminaPalabra) {
-            return true;
-        }
-        posicion = texto.find(termino, posicion + 1);
-    }
-    return false;
-}
 
 void probarDivisionEnFragmentos() {
     std::cout << "[Test] Probando la division de un documento en fragmentos...\n";
@@ -165,7 +139,7 @@ static void comprobarRespaldoDocumental(const PreguntaDeEvaluacion& pregunta, co
 
     exigir(!pregunta.datos.empty(), pregunta, "no indica ningun dato esperado");
     for (const std::string& dato : pregunta.datos) {
-        exigir(contiene(seccionCitada->texto, dato), pregunta,
+        exigir(mencionaElTermino(seccionCitada->texto, dato), pregunta,
                "el dato '" + dato + "' no esta en la seccion citada");
     }
 }
@@ -190,7 +164,7 @@ static void comprobarRespaldoDelTraductor(const PreguntaDeEvaluacion& pregunta) 
     exigir(!producidoPorElTraductor.empty(), pregunta, "el traductor no produce nada para esa linea");
     exigir(!pregunta.datos.empty(), pregunta, "no indica ningun dato esperado");
     for (const std::string& dato : pregunta.datos) {
-        exigir(contiene(producidoPorElTraductor, dato), pregunta,
+        exigir(mencionaElTermino(producidoPorElTraductor, dato), pregunta,
                "el dato '" + dato + "' no esta en lo que el traductor produce para la linea");
     }
 }
@@ -200,7 +174,7 @@ static void comprobarAusenciaEnLaBase(const PreguntaDeEvaluacion& pregunta, cons
     exigir(!pregunta.ausentes.empty(), pregunta, "no indica que termino falta en la base");
     for (const std::string& ausente : pregunta.ausentes) {
         for (const Fragmento& fragmento : base) {
-            bool aparece = contiene(fragmento.texto, ausente) || contiene(fragmento.titulo, ausente);
+            bool aparece = mencionaElTermino(fragmento.texto, ausente) || mencionaElTermino(fragmento.titulo, ausente);
             exigir(!aparece, pregunta,
                    "el termino '" + ausente + "' si aparece en " + fragmento.documento + ", seccion '" +
                    fragmento.titulo + "'");

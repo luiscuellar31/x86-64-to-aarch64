@@ -97,3 +97,38 @@ std::vector<PreguntaDeEvaluacion> leerPreguntasDeEvaluacion(const std::filesyste
     }
     return preguntas;
 }
+
+static std::string aMinusculasAscii(const std::string& texto) {
+    std::string resultado = texto;
+    for (char& caracter : resultado) {
+        if (caracter >= 'A' && caracter <= 'Z') {
+            caracter = static_cast<char>(caracter - 'A' + 'a');
+        }
+    }
+    return resultado;
+}
+
+// Una letra, un digito, un guion bajo o un byte de un caracter acentuado forman parte de una palabra.
+static bool esParteDePalabra(char caracter) {
+    bool esLetra = (caracter >= 'a' && caracter <= 'z') || (caracter >= 'A' && caracter <= 'Z');
+    bool esDigito = caracter >= '0' && caracter <= '9';
+    bool esByteDeCaracterAcentuado = static_cast<unsigned char>(caracter) >= 0x80;
+    return esLetra || esDigito || caracter == '_' || esByteDeCaracterAcentuado;
+}
+
+bool mencionaElTermino(const std::string& textoOriginal, const std::string& terminoOriginal) {
+    std::string texto = aMinusculasAscii(textoOriginal);
+    std::string termino = aMinusculasAscii(terminoOriginal);
+
+    size_t posicion = texto.find(termino);
+    while (posicion != std::string::npos) {
+        size_t fin = posicion + termino.size();
+        bool empiezaPalabra = posicion == 0 || !esParteDePalabra(texto[posicion - 1]);
+        bool terminaPalabra = fin == texto.size() || !esParteDePalabra(texto[fin]);
+        if (empiezaPalabra && terminaPalabra) {
+            return true;
+        }
+        posicion = texto.find(termino, posicion + 1);
+    }
+    return false;
+}

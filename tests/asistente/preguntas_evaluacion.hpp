@@ -37,4 +37,13 @@ struct PreguntaDeEvaluacion {
  */
 std::vector<PreguntaDeEvaluacion> leerPreguntasDeEvaluacion(const std::filesystem::path& ruta);
 
+/**
+ * @brief Indica si el texto menciona el termino como palabra completa.
+ *
+ * "imul" no esta en "simula", ni "x0" en "x01". No distingue mayusculas de minusculas en las
+ * letras ASCII. Es el criterio con el que se decide si un dato esperado aparece en una
+ * seccion, en un fragmento recuperado o en una respuesta.
+ */
+bool mencionaElTermino(const std::string& texto, const std::string& termino);
+
 #endif // PREGUNTAS_EVALUACION_HPP
