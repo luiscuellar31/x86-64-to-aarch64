@@ -11,6 +11,10 @@ inline const std::string kRespuestaSinCobertura = "La documentación no cubre es
 inline const std::string kRespuestaPideAclaracion =
     "Necesito que precises a qué instrucción, registro o línea te refieres.";
 
+// Cuantos fragmentos acompañan a cada pregunta. Se eligio midiendo la busqueda con las
+// preguntas de evaluacion.
+inline const size_t kFragmentosPorConsulta = 5;
+
 /**
  * @brief Los dos mensajes que recibe el modelo en una consulta.
  */
@@ -30,5 +34,28 @@ struct ConsultaAlModelo {
  */
 ConsultaAlModelo componerConsulta(const std::string& pregunta, const std::string& lineaSeleccionada,
                                   const std::vector<FragmentoRecuperado>& fragmentos);
+
+/**
+ * @brief Lo que el asistente resuelve sobre una pregunta antes de consultar al modelo.
+ */
+struct ConsultaPreparada {
+    // Fragmentos que acompañan a la pregunta, en el orden en que el mensaje los numera desde 1.
+    std::vector<FragmentoRecuperado> fragmentos;
+    // false si no hay fragmentos ni linea seleccionada: no hay material con el que responder,
+    // y el asistente contesta kRespuestaSinCobertura sin consultar al modelo.
+    bool hayMaterial = false;
+    ConsultaAlModelo consulta; // Solo tiene contenido si hay material
+};
+
+/**
+ * @brief Busca los fragmentos de una pregunta y compone la consulta para el modelo.
+ *
+ * La busqueda usa tambien la linea seleccionada, porque nombra la regla, las instrucciones
+ * y el diagnostico de los que trata la pregunta.
+ *
+ * @param lineaSeleccionada Descripcion de la linea consultada, o texto vacio si no hay ninguna.
+ */
+ConsultaPreparada prepararConsulta(const Recuperador& recuperador, const std::string& pregunta,
+                                   const std::string& lineaSeleccionada);
 
 #endif // COMPOSITOR_CONSULTA_HPP

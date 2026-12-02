@@ -1,4 +1,5 @@
 #include "base_conocimiento.hpp"
+#include "compositor_consulta.hpp"
 #include "medicion_recuperacion.hpp"
 #include "preguntas_evaluacion.hpp"
 #include "recuperador.hpp"
@@ -12,8 +13,6 @@
 
 // Hasta que posicion se busca la seccion citada.
 static const size_t kFragmentosConsiderados = 10;
-// Cuantos fragmentos acompañan a la pregunta que recibe el modelo.
-static const size_t kFragmentosParaElModelo = 5;
 
 static size_t contarPalabras(const std::string& texto) {
     size_t palabras = 0;
@@ -62,7 +61,7 @@ static std::string siONo(bool valor) {
 static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>& preguntas,
                                         const Recuperador& recuperador) {
     std::cout << "## Preguntas que citan una sección\n\n"
-              << "| Pregunta | Posición de la sección citada | Datos entre los " << kFragmentosParaElModelo
+              << "| Pregunta | Posición de la sección citada | Datos entre los " << kFragmentosPorConsulta
               << " primeros | Términos desconocidos | Primer fragmento recuperado |\n"
               << "| :--- | ---: | :--- | :--- | :--- |\n";
 
@@ -94,14 +93,14 @@ static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>&
         if (posicion >= 1 && posicion <= 3) {
             seccionEntreTres++;
         }
-        if (posicion >= 1 && posicion <= kFragmentosParaElModelo) {
+        if (posicion >= 1 && posicion <= kFragmentosPorConsulta) {
             seccionEntreLosEnviados++;
         }
 
         if (losPrimerosContienenLosDatos(pregunta, resultado, 3)) {
             datosEntreTres++;
         }
-        bool datosEnLosEnviados = losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosParaElModelo);
+        bool datosEnLosEnviados = losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosPorConsulta);
         if (datosEnLosEnviados) {
             datosEntreLosEnviados++;
         }
@@ -109,7 +108,7 @@ static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>&
             conTerminosDesconocidos++;
         }
 
-        size_t palabras = palabrasDeLosPrimeros(resultado, kFragmentosParaElModelo);
+        size_t palabras = palabrasDeLosPrimeros(resultado, kFragmentosPorConsulta);
         totalDePalabras += palabras;
         if (palabras > maximoDePalabras) {
             maximoDePalabras = palabras;
@@ -131,12 +130,12 @@ static void informarPreguntasConSeccion(const std::vector<PreguntaDeEvaluacion>&
     }
     std::cout << "\nDe " << preguntasMedidas << " preguntas:\n\n"
               << "- Sección citada: " << seccionEnPrimerLugar << " en primer lugar, " << seccionEntreTres
-              << " entre los 3 primeros, " << seccionEntreLosEnviados << " entre los " << kFragmentosParaElModelo
+              << " entre los 3 primeros, " << seccionEntreLosEnviados << " entre los " << kFragmentosPorConsulta
               << " primeros.\n"
               << "- Datos esperados presentes: " << datosEntreTres << " con los 3 primeros fragmentos, "
-              << datosEntreLosEnviados << " con los " << kFragmentosParaElModelo << " primeros.\n"
+              << datosEntreLosEnviados << " con los " << kFragmentosPorConsulta << " primeros.\n"
               << "- Con algún término desconocido: " << conTerminosDesconocidos << ".\n"
-              << "- Palabras de los " << kFragmentosParaElModelo << " primeros fragmentos: " << mediaDePalabras
+              << "- Palabras de los " << kFragmentosPorConsulta << " primeros fragmentos: " << mediaDePalabras
               << " de media, " << maximoDePalabras << " como máximo.\n\n";
 }
 

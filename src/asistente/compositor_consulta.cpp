@@ -45,3 +45,17 @@ ConsultaAlModelo componerConsulta(const std::string& pregunta, const std::string
     consulta.mensaje += "\nPREGUNTA\n\n" + pregunta + "\n";
     return consulta;
 }
+
+ConsultaPreparada prepararConsulta(const Recuperador& recuperador, const std::string& pregunta,
+                                   const std::string& lineaSeleccionada) {
+    std::string textoDeBusqueda = pregunta + "\n" + lineaSeleccionada;
+    ResultadoDeBusqueda busqueda = recuperador.buscar(textoDeBusqueda, kFragmentosPorConsulta);
+
+    ConsultaPreparada preparada;
+    preparada.fragmentos = busqueda.fragmentos;
+    preparada.hayMaterial = !busqueda.fragmentos.empty() || !lineaSeleccionada.empty();
+    if (preparada.hayMaterial) {
+        preparada.consulta = componerConsulta(pregunta, lineaSeleccionada, busqueda.fragmentos);
+    }
+    return preparada;
+}

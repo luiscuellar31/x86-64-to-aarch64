@@ -344,10 +344,9 @@ void probarEmpatesDeLaBusqueda() {
     }
 }
 
-// Fragmentos que acompañan a cada pregunta. Los minimos de abajo se midieron con este valor.
-static const size_t kFragmentosParaElModelo = 5;
 // De las preguntas que citan una seccion, cuantas debe resolver la busqueda como minimo.
-// Son los valores medidos: si un cambio en la busqueda o en los documentos los baja, hay que revisarlo.
+// Son los valores medidos con kFragmentosPorConsulta fragmentos por pregunta: si un cambio en la
+// busqueda o en los documentos los baja, hay que revisarlo.
 static const int kMinimoConLaSeccionCitada = 17;
 static const int kMinimoConLosDatosEsperados = 23;
 
@@ -362,8 +361,8 @@ void probarBusquedaConLasPreguntasDeEvaluacion() {
     int conLaSeccionCitada = 0;
     int conLosDatosEsperados = 0;
     for (const PreguntaDeEvaluacion& pregunta : preguntas) {
-        ResultadoDeBusqueda resultado = recuperador.buscar(pregunta.pregunta, kFragmentosParaElModelo);
-        assert(resultado.fragmentos.size() <= kFragmentosParaElModelo);
+        ResultadoDeBusqueda resultado = recuperador.buscar(pregunta.pregunta, kFragmentosPorConsulta);
+        assert(resultado.fragmentos.size() <= kFragmentosPorConsulta);
 
         if (!pregunta.seccion.empty()) {
             preguntasConSeccion++;
@@ -375,7 +374,7 @@ void probarBusquedaConLasPreguntasDeEvaluacion() {
             if (posicionDeLaSeccionCitada(pregunta, resultado) > 0) {
                 conLaSeccionCitada++;
             }
-            if (losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosParaElModelo)) {
+            if (losPrimerosContienenLosDatos(pregunta, resultado, kFragmentosPorConsulta)) {
                 conLosDatosEsperados++;
             }
         }
@@ -399,7 +398,7 @@ void probarBusquedaConLasPreguntasDeEvaluacion() {
 
     std::cout << "  -> De " << preguntasConSeccion << " preguntas con seccion citada, " << conLaSeccionCitada
               << " la recuperan y " << conLosDatosEsperados << " reciben los datos esperados, con "
-              << kFragmentosParaElModelo << " fragmentos.\n";
+              << kFragmentosPorConsulta << " fragmentos.\n";
     assert(conLaSeccionCitada >= kMinimoConLaSeccionCitada);
     assert(conLosDatosEsperados >= kMinimoConLosDatosEsperados);
 }
@@ -461,6 +460,50 @@ void probarComposicionDeLaConsulta() {
     assert(consulta.mensaje == esperado);
 }
 
+void probarPreparacionDeLaConsulta() {
+    std::cout << "[Test] Probando lo que el asistente resuelve antes de consultar al modelo...\n";
+
+    std::vector<Fragmento> base = {
+        {"docs/PILA.md", "Push", "Pila > Push", "Cada push reserva 16 bytes."},
+        {"docs/REGLAS.md", "Suma", "Reglas > Suma", "La regla ARITH_ADD_REG emite add con tres operandos."},
+    };
+    Recuperador recuperador(base);
+
+    // Una pregunta con palabras de la base lleva sus fragmentos en el mismo orden que el mensaje.
+    ConsultaPreparada preparada = prepararConsulta(recuperador, "¿Cuánto reserva un push?", "");
+    assert(preparada.hayMaterial);
+    assert(preparada.fragmentos.size() == 1);
+    assert(preparada.fragmentos[0].fragmento.documento == "docs/PILA.md");
+    assert(preparada.consulta.mensaje.find("[1] docs/PILA.md, sección: Pila > Push") != std::string::npos);
+    assert(preparada.consulta.mensaje.find("¿Cuánto reserva un push?") != std::string::npos);
+
+    // Sin ninguna palabra de la base y sin linea, no hay material ni consulta para el modelo.
+    preparada = prepararConsulta(recuperador, "¿Quién ganó el mundial?", "");
+    assert(!preparada.hayMaterial);
+    assert(preparada.fragmentos.empty());
+    assert(preparada.consulta.mensaje.empty() && preparada.consulta.instrucciones.empty());
+
+    // La linea seleccionada basta como material, y sus palabras tambien se buscan en la base:
+    // la pregunta sola no nombra la regla.
+    preparada = prepararConsulta(recuperador, "¿Y esto por qué?", "Regla aplicada: ARITH_ADD_REG\n");
+    assert(preparada.hayMaterial);
+    assert(preparada.fragmentos.size() == 1);
+    assert(preparada.fragmentos[0].fragmento.documento == "docs/REGLAS.md");
+    assert(preparada.consulta.mensaje.find("LÍNEA SELECCIONADA\n\nRegla aplicada: ARITH_ADD_REG\n") !=
+           std::string::npos);
+
+    // Una linea de la que la base no dice nada sigue siendo material: el modelo la recibe sin fragmentos.
+    preparada = prepararConsulta(recuperador, "¿Y esto?", "Dato ajeno\n");
+    assert(preparada.hayMaterial);
+    assert(preparada.fragmentos.empty());
+    assert(preparada.consulta.mensaje.find("(ninguno)\n\nLÍNEA SELECCIONADA\n\nDato ajeno\n") != std::string::npos);
+
+    // Nunca acompañan a la pregunta mas fragmentos de los previstos.
+    Recuperador recuperadorReal(cargarBaseDeConocimiento(kRaizDelProyecto));
+    preparada = prepararConsulta(recuperadorReal, "¿Cómo se traduce un push de un registro?", "");
+    assert(preparada.fragmentos.size() == kFragmentosPorConsulta);
+}
+
 void probarCalificacionDeRespuestas() {
     std::cout << "[Test] Probando el criterio que califica las respuestas de un modelo...\n";
 
@@ -505,6 +548,7 @@ int main() {
     probarBusquedaConLasPreguntasDeEvaluacion();
     probarDescripcionDeLaLinea();
     probarComposicionDeLaConsulta();
+    probarPreparacionDeLaConsulta();
     probarCalificacionDeRespuestas();
     std::cout << "Todas las pruebas del asistente pasaron con exito.\n";
     return 0;

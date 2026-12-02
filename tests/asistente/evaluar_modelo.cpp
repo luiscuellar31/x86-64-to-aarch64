@@ -24,10 +24,9 @@
 
 // Pasa las preguntas de evaluacion por un modelo servido con llama-server y escribe un informe
 // en Markdown: un resumen, una fila por pregunta y el texto de cada respuesta para revisarlo.
-// El modelo recibe exactamente lo que recibiria desde la ventana: los fragmentos recuperados,
-// la linea seleccionada si la pregunta la tiene, y la pregunta.
+// El modelo recibe lo mismo que desde la ventana, preparado por la misma funcion: los fragmentos
+// recuperados, la linea seleccionada si la pregunta la tiene, y la pregunta.
 
-static const size_t kFragmentosParaElModelo = 5;
 // Limite de la respuesta, incluido el razonamiento previo de los modelos que razonan.
 static const int kMaximoDeTokens = 2048;
 static const int kTiempoMaximoMs = 300000;
@@ -120,20 +119,15 @@ static RespuestaMedida responderPregunta(const PreguntaDeEvaluacion& pregunta, c
         lineaSeleccionada = describirLineaTraducida(resultado, pregunta.linea);
     }
 
-    // La busqueda usa tambien la linea seleccionada: nombra la regla, las instrucciones y el diagnostico.
-    std::string textoDeBusqueda = pregunta.pregunta + "\n" + lineaSeleccionada;
-    ResultadoDeBusqueda busqueda = recuperador.buscar(textoDeBusqueda, kFragmentosParaElModelo);
-
-    // Sin fragmentos ni linea no hay material con el que responder: se declina sin consultar al modelo.
-    if (busqueda.fragmentos.empty() && lineaSeleccionada.empty()) {
+    ConsultaPreparada preparada = prepararConsulta(recuperador, pregunta.pregunta, lineaSeleccionada);
+    if (!preparada.hayMaterial) {
         RespuestaMedida medida;
         medida.texto = kRespuestaSinCobertura;
         return medida;
     }
 
-    ConsultaAlModelo consulta = componerConsulta(pregunta.pregunta, lineaSeleccionada, busqueda.fragmentos);
-    RespuestaMedida medida = consultarAlModelo(red, urlDelServicio, consulta, razonamiento);
-    medida.fragmentosEnviados = busqueda.fragmentos.size();
+    RespuestaMedida medida = consultarAlModelo(red, urlDelServicio, preparada.consulta, razonamiento);
+    medida.fragmentosEnviados = preparada.fragmentos.size();
     return medida;
 }
 
@@ -233,7 +227,7 @@ static void escribirResumen(const ResumenDeEvaluacion& resumen, size_t totalDePr
     }
 
     std::cout << "# Evaluación de un modelo\n\n"
-              << "Razonamiento: " << razonamiento << ". Fragmentos por consulta: " << kFragmentosParaElModelo
+              << "Razonamiento: " << razonamiento << ". Fragmentos por consulta: " << kFragmentosPorConsulta
               << ". Límite de salida: " << kMaximoDeTokens << " tokens.\n\n"
               << "## Resumen\n\n"
               << "- Respuestas correctas: " << resumen.correctas << " de " << totalDePreguntas << ".\n";
