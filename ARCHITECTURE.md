@@ -25,6 +25,8 @@ Cada instrucción de origen conserva un único `MapeoTraduccion`, que registra t
 
 La ventana opcional `VentanaTraductor`, en `src/gui/`, usa Qt Widgets y llama directamente a `Traductor::traducir`. Muestra el código generado, las explicaciones formateadas y los diagnósticos de `ResultadoTraduccion`. Con los mapeos de ese mismo resultado resalta las líneas AArch64 que corresponden a la línea x86-64 del cursor y muestra la regla aplicada. Un globo por línea, en cualquiera de los dos paneles, presenta la instrucción, su traducción, la regla y la correspondencia de registros. Ante un rechazo marca las líneas con error y muestra los diagnósticos con la categoría y la sugerencia que les asigna el núcleo. Conserva la carga y el guardado en la interfaz, y descarta la salida anterior cuando cambia la entrada. Qt se enlaza únicamente con los ejecutables gráficos; `traductor_nucleo` permanece independiente de esa biblioteca.
 
+El asistente didáctico local, que responderá preguntas con un modelo de lenguaje ejecutado en el propio equipo, está especificado en [ASISTENTE_DIDACTICO.md](docs/ASISTENTE_DIDACTICO.md) y todavía no forma parte del código. Su diseño lo mantiene fuera del núcleo: la traducción no depende de él.
+
 ---
 
 ## 3. Estructura del Repositorio

@@ -52,3 +52,89 @@ Las cifras son un punto de partida. Se revisan con la medición de los modelos c
 - Que el modelo genere, complete o corrija la traducción.
 - Búsqueda por vectores semánticos, mientras la búsqueda léxica sobre una documentación pequeña sea suficiente.
 - Conversaciones con memoria entre sesiones, varios usuarios o historial persistente.
+
+---
+
+## 5. Arquitectura
+
+### 5.1. Recorrido de una consulta
+
+```text
+Ventana (Qt)
+   │  pregunta + contexto de la línea seleccionada
+   ▼
+Recuperador ◀── lee ── Base de conocimiento (documentos Markdown del proyecto)
+   │  fragmentos más pertinentes, cada uno con su documento y sección
+   ▼
+Compositor de la consulta
+   │  instrucciones fijas + fragmentos + contexto + pregunta
+   ▼
+Cliente HTTP ── 127.0.0.1 ──▶ Servicio del modelo (proceso aparte)
+   │                             modelo en disco, formato GGUF
+   ▼
+Respuesta y referencias, mostradas en la ventana
+```
+
+### 5.2. Componentes
+
+| Componente | Dónde vive | Responsabilidad |
+| :--- | :--- | :--- |
+| Núcleo `traductor_nucleo` | Biblioteca actual, sin cambios | Traduce y entrega los mapeos y diagnósticos que sirven de contexto. No conoce al asistente. |
+| Base de conocimiento | Documentos Markdown del repositorio | Es lo único que el asistente puede citar. |
+| Recuperador | Biblioteca C++ nueva, sin red ni modelo | Divide los documentos en fragmentos por encabezado y devuelve los más pertinentes para una pregunta mediante coincidencia léxica. |
+| Compositor de la consulta | Junto al recuperador | Reúne las instrucciones fijas, los fragmentos, el contexto de la línea y la pregunta en el mensaje que recibe el modelo. |
+| Servicio del modelo | `llama-server`, de llama.cpp, como proceso separado | Carga el modelo y genera la respuesta. Es la única pieza que no es código del proyecto. |
+| Cliente | En la ventana, con el módulo de red de Qt | Consulta si el servicio está listo, envía el mensaje y muestra la respuesta con sus referencias. |
+
+### 5.3. Contrato con el servicio del modelo
+
+Comprobado con la documentación de `llama-server` 0.9.0 y con la ayuda del ejecutable instalado.
+
+| Aspecto | Valor |
+| :--- | :--- |
+| Arranque | `llama-server -m <modelo.gguf> --host 127.0.0.1 --offline` |
+| Dirección | `127.0.0.1`, que es el valor por defecto de `--host` |
+| Puerto | 9931 por defecto; se cambia con `--port` |
+| Disponibilidad | `GET /health` responde 200 con `{"status": "ok"}`, y 503 mientras el modelo se carga |
+| Consulta | `POST /v1/chat/completions`, con la lista de mensajes en el formato de conversación habitual |
+
+`--offline` impide que el propio servicio acceda a la red. El puerto y los nombres de las opciones corresponden a esa versión; conviene comprobarlos al actualizar llama.cpp.
+
+### 5.4. Decisiones y motivos
+
+1. **La recuperación es código del proyecto, en C++.** Mantiene una sola cadena de herramientas y permite probar la búsqueda con CTest, sin modelo. El único proceso externo es el que ejecuta el modelo.
+2. **El modelo se sirve aparte en lugar de enlazarse a la aplicación.** Así el núcleo y la CLI no adquieren dependencias (R3), la ventana funciona sin él (R4) y cambiar de modelo no exige recompilar (R8).
+3. **El usuario inicia el servicio.** En la primera versión la ventana sólo comprueba si responde. Arrancarlo y detenerlo desde la ventana queda como mejora posterior.
+4. **Búsqueda léxica antes que vectores.** La documentación es pequeña y usa un vocabulario técnico estable: nombres de instrucciones, registros, reglas y códigos de diagnóstico. Si la medición muestra que no basta, se evalúan los vectores.
+5. **Cada pregunta es independiente.** No hay historial de conversación. La pregunta lleva consigo todo su contexto.
+
+### 5.5. Qué contiene una consulta
+
+Únicamente esto:
+
+- la pregunta del usuario;
+- el contexto de la línea seleccionada, si lo hay: instrucción x86-64, instrucciones AArch64, regla aplicada, explicación, registros y diagnósticos;
+- los fragmentos recuperados de la base de conocimiento;
+- las instrucciones fijas: responder sólo con el material recibido, en español, citar las secciones usadas y declarar cuando la documentación no cubre la pregunta.
+
+### 5.6. Comportamiento ante fallos
+
+| Situación | Comportamiento |
+| :--- | :--- |
+| El servicio no responde | La ventana indica que el asistente no está disponible. El resto de la ventana no cambia. |
+| El modelo todavía se está cargando | La ventana lo indica y no envía la consulta. |
+| Ningún fragmento es pertinente | El asistente responde que la documentación no cubre la pregunta, sin consultar al modelo. |
+| La respuesta tarda demasiado | La consulta se cancela y se informa. |
+
+---
+
+## 6. Elección del modelo
+
+El modelo no se fija en esta especificación. Se elegirá entre candidatos pequeños y cuantizados en formato GGUF, comparándolos con las mismas preguntas de evaluación y en el equipo de referencia. Se medirán:
+
+- la corrección técnica de las respuestas;
+- la fidelidad al material recibido, sin inventar reglas o instrucciones;
+- el rechazo de preguntas fuera de dominio o sin respaldo documental;
+- la memoria del servicio, el tamaño en disco y la latencia.
+
+El resultado se documentará con el modelo, su cuantización, el equipo y las mediciones.
