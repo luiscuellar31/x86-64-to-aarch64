@@ -31,7 +31,7 @@ inline constexpr int kTiempoMaximoSinRespuestaMs = 60000;
  * aparte en este mismo equipo. El panel solo se dirige a 127.0.0.1: ninguna consulta sale del
  * equipo. No interviene en la traduccion, y si el servicio no responde lo indica sin afectar
  * al resto de la ventana. Cada pregunta es independiente: no hay historial de conversacion.
- * La respuesta se muestra segun la escribe el modelo.
+ * La respuesta se muestra segun la escribe el modelo, y la consulta puede cancelarse mientras dura.
  */
 class PanelAsistente : public QWidget {
 public:
@@ -50,6 +50,7 @@ public:
 private:
     QLineEdit* pregunta;
     QPushButton* botonPreguntar;
+    QPushButton* botonCancelar;
     QLabel* contexto;
     QLabel* estado;
     QPlainTextEdit* respuesta;
@@ -69,6 +70,10 @@ private:
     ConsultaPreparada consultaEnCurso;
     int lineaDeLaConsultaEnCurso = 0;
 
+    // Solicitud al servicio que esta pendiente, para poder cancelarla. Nula si no hay consulta en curso.
+    QNetworkReply* solicitudEnCurso = nullptr;
+    bool canceladaPorElUsuario = false;
+
     // Respuesta de la consulta en curso, que llega por partes.
     QByteArray bytesSinProcesar; // Final de la ultima lectura, a falta del salto de linea que cierra el evento
     QString textoDelModelo;
@@ -84,6 +89,7 @@ private:
     void enviarConsulta();
     void leerParteDeLaRespuesta(QNetworkReply* respuestaHttp);
     void atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp);
+    void cancelar();
 
     // Interpreta un evento del servicio: una linea "data: {...}" con el texto recien generado.
     void procesarEvento(const QByteArray& linea);

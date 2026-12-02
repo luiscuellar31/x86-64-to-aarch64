@@ -109,6 +109,10 @@ void PanelAsistente::crearControles() {
 
     botonPreguntar = new QPushButton("&Preguntar", this);
     botonPreguntar->setObjectName("botonPreguntar");
+    botonCancelar = new QPushButton("Ca&ncelar", this);
+    botonCancelar->setObjectName("botonCancelar");
+    // Cancelar solo se habilita mientras hay una consulta en curso.
+    botonCancelar->setEnabled(false);
 
     contexto = new QLabel(kTextoSinLinea, this);
     contexto->setObjectName("contextoDelAsistente");
@@ -130,6 +134,7 @@ void PanelAsistente::crearControles() {
     auto* filaDePregunta = new QHBoxLayout;
     filaDePregunta->addWidget(pregunta);
     filaDePregunta->addWidget(botonPreguntar);
+    filaDePregunta->addWidget(botonCancelar);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -141,6 +146,7 @@ void PanelAsistente::crearControles() {
 
     connect(botonPreguntar, &QPushButton::clicked, this, &PanelAsistente::preguntar);
     connect(pregunta, &QLineEdit::returnPressed, this, &PanelAsistente::preguntar);
+    connect(botonCancelar, &QPushButton::clicked, this, &PanelAsistente::cancelar);
 }
 
 void PanelAsistente::cargarDocumentacion(const std::filesystem::path& raizDelProyecto) {
@@ -185,7 +191,19 @@ void PanelAsistente::preguntar() {
     }
 
     botonPreguntar->setEnabled(false);
+    botonCancelar->setEnabled(true);
+    canceladaPorElUsuario = false;
     comprobarServicio();
+}
+
+void PanelAsistente::cancelar() {
+    if (solicitudEnCurso == nullptr) {
+        return;
+    }
+    // Al cerrar la conexion, el servicio deja de generar. La solicitud termina enseguida y
+    // quien la atiende informa de la cancelacion.
+    canceladaPorElUsuario = true;
+    solicitudEnCurso->abort();
 }
 
 void PanelAsistente::comprobarServicio() {
@@ -193,6 +211,7 @@ void PanelAsistente::comprobarServicio() {
     QNetworkRequest solicitud(QUrl("http://" + direccionDelServicio + "/health"));
     solicitud.setTransferTimeout(kTiempoMaximoDeComprobacionMs);
     QNetworkReply* respuestaHttp = red->get(solicitud);
+    solicitudEnCurso = respuestaHttp;
     connect(respuestaHttp, &QNetworkReply::finished, this, [this, respuestaHttp]() {
         atenderEstadoDelServicio(respuestaHttp);
     });
@@ -200,6 +219,10 @@ void PanelAsistente::comprobarServicio() {
 
 void PanelAsistente::atenderEstadoDelServicio(QNetworkReply* respuestaHttp) {
     respuestaHttp->deleteLater();
+    if (canceladaPorElUsuario) {
+        fallarConsulta("Consulta cancelada.");
+        return;
+    }
     int codigoHttp = respuestaHttp->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 
     // llama-server contesta 503 mientras carga el modelo, y 200 cuando ya puede responder.
@@ -227,6 +250,7 @@ void PanelAsistente::enviarConsulta() {
     // Limite de inactividad: se cuenta desde lo ultimo que envio el servicio, no desde el envio de la consulta.
     solicitud.setTransferTimeout(tiempoMaximoSinRespuestaMs);
     QNetworkReply* respuestaHttp = red->post(solicitud, componerCuerpoDeLaConsulta(consultaEnCurso.consulta));
+    solicitudEnCurso = respuestaHttp;
     connect(respuestaHttp, &QNetworkReply::readyRead, this, [this, respuestaHttp]() {
         leerParteDeLaRespuesta(respuestaHttp);
     });
@@ -266,6 +290,10 @@ void PanelAsistente::mostrarTextoRecibido() {
 
 void PanelAsistente::atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp) {
     respuestaHttp->deleteLater();
+    if (canceladaPorElUsuario) {
+        fallarConsulta("Consulta cancelada.");
+        return;
+    }
 
     // Al vencer el limite de inactividad, Qt cancela la solicitud.
     if (respuestaHttp->error() == QNetworkReply::OperationCanceledError ||
@@ -297,7 +325,9 @@ void PanelAsistente::atenderFinDeLaRespuesta(QNetworkReply* respuestaHttp) {
 
 void PanelAsistente::terminarConsulta(const QString& textoDeEstado) {
     estado->setText(textoDeEstado);
+    solicitudEnCurso = nullptr;
     botonPreguntar->setEnabled(true);
+    botonCancelar->setEnabled(false);
 }
 
 void PanelAsistente::fallarConsulta(const QString& textoDeEstado) {

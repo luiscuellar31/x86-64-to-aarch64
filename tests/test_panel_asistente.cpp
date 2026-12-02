@@ -176,6 +176,7 @@ private:
 struct ControlesDelPanel {
     QLineEdit* pregunta;
     QPushButton* botonPreguntar;
+    QPushButton* botonCancelar;
     QLabel* contexto;
     QLabel* estado;
     QPlainTextEdit* respuesta;
@@ -183,10 +184,11 @@ struct ControlesDelPanel {
     explicit ControlesDelPanel(PanelAsistente& panel) {
         pregunta = panel.findChild<QLineEdit*>("preguntaAlAsistente");
         botonPreguntar = panel.findChild<QPushButton*>("botonPreguntar");
+        botonCancelar = panel.findChild<QPushButton*>("botonCancelar");
         contexto = panel.findChild<QLabel*>("contextoDelAsistente");
         estado = panel.findChild<QLabel*>("estadoDelAsistente");
         respuesta = panel.findChild<QPlainTextEdit*>("respuestaDelAsistente");
-        assert(pregunta && botonPreguntar && contexto && estado && respuesta);
+        assert(pregunta && botonPreguntar && botonCancelar && contexto && estado && respuesta);
     }
 
     // Escribe la pregunta, la envia y espera a que el panel termine de atenderla.
@@ -212,13 +214,15 @@ void probarPreguntaConRespuesta() {
     PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), 5000);
     ControlesDelPanel controles(panel);
     assert(controles.respuesta->isReadOnly() && controles.respuesta->toPlainText().isEmpty());
+    assert(!controles.botonCancelar->isEnabled());
     assert(controles.estado->text().contains(QString("127.0.0.1:%1").arg(servicio.puerto())));
 
     controles.pregunta->setText("¿Cuánto espacio reserva un push?");
     controles.botonPreguntar->click();
-    // Mientras se espera al modelo no se admite otra pregunta.
-    assert(!controles.botonPreguntar->isEnabled());
+    // Mientras se espera al modelo no se admite otra pregunta, y la consulta puede cancelarse.
+    assert(!controles.botonPreguntar->isEnabled() && controles.botonCancelar->isEnabled());
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
+    assert(!controles.botonCancelar->isEnabled());
 
     // Primero se comprueba que el servicio esta listo y despues se envia la consulta.
     assert((servicio.solicitudesRecibidas == QList<QByteArray>{"GET /health", "POST /v1/chat/completions"}));
@@ -303,6 +307,48 @@ void probarTextoProgresivo() {
     assert(esperarHasta([&controles]() { return controles.botonPreguntar->isEnabled(); }));
     assert(controles.estado->text().contains("sin enviar nada y la consulta se canceló"));
     assert(controles.respuesta->toPlainText().isEmpty());
+}
+
+void probarCancelacion() {
+    std::cout << "[Test] Probando la cancelacion de una consulta...\n";
+    ServicioFalso servicio;
+    servicio.contestaLaConsulta = false;
+    PanelAsistente panel(kRaizDelProyecto, servicio.puerto(), 5000);
+    ControlesDelPanel controles(panel);
+
+    // El servicio recibe la consulta y no contesta: cancelar devuelve el panel de inmediato.
+    controles.pregunta->setText("¿Cuánto espacio reserva un push?");
+    controles.botonPreguntar->click();
+    assert(esperarHasta([&servicio]() { return servicio.solicitudesRecibidas.size() == 2; }));
+    assert(controles.botonCancelar->isEnabled() && !controles.botonPreguntar->isEnabled());
+    controles.botonCancelar->click();
+    assert(controles.botonPreguntar->isEnabled() && !controles.botonCancelar->isEnabled());
+    assert(controles.estado->text() == "Consulta cancelada.");
+    assert(controles.respuesta->toPlainText().isEmpty());
+
+    // Cancelada a media respuesta, el texto ya mostrado se retira.
+    servicio.contestaLaConsulta = true;
+    servicio.responderConElTexto("Cada push reserva 16 bytes en la pila.\nFuentes: [1]");
+    servicio.bytesPorTrozo = 200;
+    servicio.pausaEntreTrozosMs = 2000;
+    controles.botonPreguntar->click();
+    assert(esperarHasta([&controles]() { return !controles.respuesta->toPlainText().isEmpty(); }));
+    controles.botonCancelar->click();
+    assert(controles.estado->text() == "Consulta cancelada.");
+    assert(controles.respuesta->toPlainText().isEmpty());
+    assert(controles.botonPreguntar->isEnabled() && !controles.botonCancelar->isEnabled());
+
+    // Tambien puede cancelarse mientras se comprueba si el servicio esta listo, y despues de
+    // cancelar el panel atiende otra pregunta con normalidad.
+    servicio.pausaEntreTrozosMs = 0;
+    servicio.solicitudesRecibidas.clear();
+    controles.botonPreguntar->click();
+    controles.botonCancelar->click();
+    assert(controles.estado->text() == "Consulta cancelada.");
+    assert(controles.botonPreguntar->isEnabled());
+    controles.preguntarYEsperar("¿Cuánto espacio reserva un push?");
+    assert(controles.respuesta->toPlainText().startsWith("Cada push reserva 16 bytes en la pila."));
+    assert(controles.estado->text().contains("Respuesta del modelo local"));
 }
 
 void probarPreguntaSobreUnaLinea() {
@@ -454,6 +500,7 @@ int main(int argc, char* argv[]) {
     std::cout << "=== Pruebas del panel del asistente, con un servicio falso ===\n";
     probarPreguntaConRespuesta();
     probarTextoProgresivo();
+    probarCancelacion();
     probarPreguntaSobreUnaLinea();
     probarPreguntaSinMaterial();
     probarFallosDelServicio();
