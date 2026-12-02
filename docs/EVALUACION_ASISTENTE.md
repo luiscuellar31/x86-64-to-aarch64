@@ -61,7 +61,7 @@ Medición del 2 de diciembre de 2026, sobre una base de 124 fragmentos y con las
 | Los 3 primeros | 16 de 25 | 21 de 25 |
 | Los 5 primeros | 17 de 25 | 23 de 25 |
 
-Con estos resultados, cada pregunta irá acompañada de **cinco fragmentos**. Juntos suman 731 palabras de media y 1556 como máximo.
+Con estos resultados, cada pregunta irá acompañada de **cinco fragmentos**. Juntos suman 768 palabras de media y 1556 como máximo.
 
 Para repetir la medición, con una fila por pregunta:
 
@@ -151,7 +151,7 @@ cmake --build build --target evaluar_modelo
 
 El último argumento indica si se pide razonamiento: `no`, `si`, o `modelo` para no pedir nada y dejar el comportamiento propio del modelo. El razonamiento se acota al arrancar el servicio, con `--reasoning-budget 512`. El informe contiene el resumen, una fila por pregunta y el texto de cada respuesta.
 
-`evaluar_modelo` consulta al servicio con el módulo de red de Qt, igual que lo hará la ventana, y por eso sólo se construye con `CONSTRUIR_GUI`.
+`evaluar_modelo` prepara cada consulta con la misma función que la ventana y la envía con el módulo de red de Qt, y por eso sólo se construye con `CONSTRUIR_GUI`.
 
 **Criterio automático.** Una respuesta cuenta como correcta si el modelo hace lo esperado y, cuando debe responder, menciona todos los datos esperados de la pregunta. Declinar y pedir una aclaración se reconocen por dos frases fijas que las instrucciones piden para esos casos.
 
@@ -228,3 +228,20 @@ El archivo medido es `Qwen3.5-4B-Q4_K_M.gguf`, de 2 740 937 888 bytes, con SHA-2
 - Las instrucciones se ajustaron una vez viendo los fallos sobre estas mismas preguntas. El resultado con preguntas nuevas puede ser algo peor.
 - La temperatura 0 hace repetible la medición, pero no dice cómo responde el modelo a la misma pregunta formulada de otro modo.
 - El equipo tenía otras aplicaciones abiertas. La velocidad de generación varió alrededor de un 10 % entre pasadas del mismo modelo.
+
+### 2.7. Repetición con la documentación actualizada
+
+La documentación es parte de lo que se mide. Al describir en ella el asistente ya integrado en la ventana, cambiaron el conjunto o el orden de los fragmentos que reciben seis de las 50 preguntas. Por eso la pasada sin razonamiento, que es la configuración que usa la ventana, se repitió el mismo día sobre la documentación actualizada:
+
+| Medida | En la comparación | En la repetición |
+| :--- | ---: | ---: |
+| Correctas, criterio automático | 31 de 50 | 31 de 50 |
+| Segundos por respuesta (mediana / máximo) | 7,7 / 19,9 | 7,7 / 20,6 |
+| Memoria | 3,1 GB | 3,1 GB |
+
+De las 50 respuestas, 45 son idénticas palabra por palabra y tres sólo cambian los números de su línea de fuentes. Las otras dos cambian en sentidos opuestos:
+
+- «¿Cuánto ocupa?» pasó de declinar a pedir la aclaración que se esperaba.
+- «¿Para qué sirve el registro x18 en AArch64?» pasó de declinar, que era lo esperado, a pedir una aclaración. Es un fallo, aunque no inventa ningún dato.
+
+El total tras la revisión sigue en 41 de 50. La repetición confirma el primer límite de la sección anterior: editar la documentación puede mover una o dos respuestas sin que cambie nada más.
