@@ -47,6 +47,18 @@ target_compile_definitions(traductor_nucleo PRIVATE
 )
 
 # -----------------------------------------------------------------------------
+# Asistente didáctico: componentes sin red ni modelo. No forma parte de
+# traductor_nucleo, y el núcleo no depende de esta biblioteca.
+# -----------------------------------------------------------------------------
+add_library(asistente STATIC
+    src/asistente/base_conocimiento.cpp
+)
+
+target_include_directories(asistente PUBLIC
+    src/asistente
+)
+
+# -----------------------------------------------------------------------------
 # Interfaz de línea de comandos (CLI)
 # -----------------------------------------------------------------------------
 add_executable(x86_64_to_aarch64
@@ -95,6 +107,13 @@ agregar_prueba(test_analisis_pila TestAnalisisPila)
 agregar_prueba(test_cli TestCLI)
 target_compile_definitions(test_cli PRIVATE
     DIRECTORIO_EJEMPLOS_INVALIDOS="${CMAKE_CURRENT_SOURCE_DIR}/examples/invalidos"
+)
+
+# Comprueba la division de la base de conocimiento del asistente en fragmentos.
+agregar_prueba(test_asistente TestAsistente)
+target_link_libraries(test_asistente PRIVATE asistente)
+target_compile_definitions(test_asistente PRIVATE
+    RAIZ_PROYECTO="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
 # Comprobar el corpus en AArch64 sin depender de la arquitectura del host.
