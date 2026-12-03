@@ -62,11 +62,13 @@ Medición del 2 de diciembre de 2026, sobre una base de 125 fragmentos y con las
 
 | Fragmentos considerados | Sección citada, sin línea | Datos esperados, sin línea | Sección citada, con línea | Datos esperados, con línea |
 | :--- | ---: | ---: | ---: | ---: |
-| El primero | 10 de 25 | — | 0 de 10 | — |
-| Los 3 primeros | 14 de 25 | 20 de 25 | 3 de 10 | 7 de 10 |
-| Los 5 que se envían | 18 de 25 | 23 de 25 | 8 de 10 | 9 de 10 |
+| El primero | 9 de 25 | — | 0 de 10 | — |
+| Los 3 primeros | 17 de 25 | 24 de 25 | 6 de 10 | 10 de 10 |
+| Los 5 que se envían | 21 de 25 | 25 de 25 | 8 de 10 | 10 de 10 |
 
-Cada pregunta va acompañada de **cinco fragmentos**. Sin línea seleccionada suman 779 palabras de media y 1556 como máximo; con ella, 675 y 1251.
+Cada pregunta va acompañada de **cinco fragmentos**. Sin línea seleccionada suman 853 palabras de media y 1494 como máximo; con ella, 762 y 1330.
+
+Estas cifras son posteriores a la mejora de la documentación que describe la sección 2.10. Con la misma búsqueda y la documentación anterior, los datos esperados llegaban en 23 de las 25 preguntas sin línea y en 9 de las 10 con línea; es la última fila de la segunda tabla de la sección 1.5.
 
 En las preguntas con línea la sección citada no llega nunca en primer lugar: los dos primeros fragmentos son los de la regla o el diagnóstico de la línea, y la sección que responde a la pregunta viene después.
 
@@ -79,7 +81,7 @@ cmake --build build --target medir_recuperacion
 ./build/medir_recuperacion .
 ```
 
-`TestAsistente` fija como mínimo los valores de la última fila, sumadas las preguntas con línea y sin ella: 26 con la sección citada y 32 con los datos esperados, de 35. Si un cambio en la búsqueda o en un documento hace que una pregunta deje de encontrar su respuesta, la prueba falla.
+`TestAsistente` fija como mínimo los valores de la última fila, sumadas las preguntas con línea y sin ella: 29 con la sección citada y 35 con los datos esperados, de 35. Si un cambio en la búsqueda o en un documento hace que una pregunta deje de encontrar su respuesta, la prueba falla.
 
 ### 1.5. Variantes medidas
 
@@ -111,17 +113,17 @@ Las diez preguntas nuevas las escribió quien hizo el cambio, después de ver el
 
 ### 1.6. Lo que la búsqueda no resuelve
 
-**Tres preguntas no reciben sus datos con cinco fragmentos.** Las tres fallan por la misma causa: la búsqueda compara palabras, no significados.
+**Tres preguntas no recibían sus datos con cinco fragmentos**, hasta que se corrigió la documentación. Las tres fallaban por la misma causa: la búsqueda compara palabras, no significados.
 
-| Pregunta | Por qué no encuentra la sección |
+| Pregunta | Por qué no encontraba la sección |
 | :--- | :--- |
 | ¿Puedo leer un argumento de la pila con `[rbp + 16]`? | La documentación enuncia la regla como `[rbp + d]`. Nada relaciona `16` con `d`, y la sección no usa la palabra «argumento». |
 | ¿El asistente puede cambiar el código AArch64 que genera el traductor? | La documentación dice que el asistente «no interviene en la salida AArch64». Son sinónimos, no las mismas palabras. |
 | ¿Cuál es el número más grande que puedo sumar aquí?, sobre la línea `add rax, 5` | La documentación habla de «inmediatos» y de «límites de codificación», no de números grandes. |
 
-Otra pregunta con línea, «¿Esta suma cambia las flags igual que en x86-64?», no recibe la sección citada, pero sí el dato esperado desde otra sección.
+En los tres casos el remedio fue decir en el documento lo mismo con las palabras de quien pregunta: «argumento», «cambiar el código», «el número más grande» (sección 2.10). Desde entonces las 35 preguntas reciben sus datos. El límite sigue ahí: una duda formulada con palabras que la documentación no usa no encontrará su sección, y sólo se descubre cuando alguien la formula.
 
-La primera tiene un atenuante en el uso real. Quien pregunta por una línea concreta la tiene seleccionada, y el diagnóstico que el traductor dio para esa línea (`E060`, con su explicación) llega al modelo como contexto, sin pasar por la búsqueda.
+La primera tenía un atenuante en el uso real. Quien pregunta por una línea concreta la tiene seleccionada, y el diagnóstico que el traductor dio para esa línea (`E060`, con su explicación) llega al modelo como contexto, sin pasar por la búsqueda.
 
 **La búsqueda no distingue por sí sola una pregunta sin respuesta.** De las 15 preguntas de evaluación ambiguas, ajenas al traductor o sin cobertura:
 
@@ -133,11 +135,11 @@ La primera tiene un atenuante en el uso real. Quien pregunta por una línea conc
 
 - Si no hay ningún fragmento, el asistente declina sin consultar al modelo. Es el único caso que se resuelve de forma determinista. Ninguna de las 25 preguntas con respuesta se queda sin fragmentos.
 - En el resto, la pregunta comparte palabras corrientes con la base («traduce», «registro») y llega al modelo con cinco fragmentos que no la responden. Que el modelo lo reconozca y decline depende de sus instrucciones, y es parte de lo que se medirá al comparar modelos.
-- Los términos desconocidos son un indicio, no un veredicto. En las 6 preguntas de la categoría F, el término que las deja sin respuesta figura entre ellos (`syscall`, `x18`, `gcc`). Pero 6 de las 25 preguntas con respuesta también tienen alguno: quien pregunta si puede llamar a `printf` usa una palabra que la base no contiene, y la respuesta está igualmente documentada.
+- Los términos desconocidos son un indicio, no un veredicto. En las 6 preguntas de la categoría F, el término que las deja sin respuesta figura entre ellos (`syscall`, `x18`, `gcc`). Pero 4 de las 25 preguntas con respuesta también tienen alguno: quien pregunta si puede llamar a `printf` usa una palabra que la base no contiene, y la respuesta está igualmente documentada.
 
 ### 1.7. Conclusión
 
-La búsqueda por palabras lleva al modelo los datos esperados en 23 de las 25 preguntas sin línea y en 9 de las 10 con línea, con un material de tamaño reducido y sin dependencias nuevas. Se mantiene como método de recuperación. Los tres fallos son los que una búsqueda por significado, con vectores, podría resolver. La comparación de modelos de la sección 2 muestra que no son la causa principal de las respuestas incorrectas, así que los vectores no se incorporan.
+La búsqueda por palabras lleva al modelo los datos esperados en las 35 preguntas que citan una sección, con un material de tamaño reducido y sin dependencias nuevas. Se mantiene como método de recuperación. Los fallos que tuvo son los que una búsqueda por significado, con vectores, podría resolver sin tocar los documentos; aquí se resolvieron mejorando la redacción, que además sirve a quien los lee. Los vectores no se incorporan.
 
 ---
 
@@ -339,6 +341,52 @@ Con razonamiento acotado declina las dos, como antes. Es el mismo límite que se
 - Las diez preguntas nuevas se escribieron después de ver el fallo y la búsqueda se ajustó con ellas. Ocho de diez describe ese ajuste, no lo que cabe esperar ante dudas distintas.
 - Es una pasada por configuración y una sola lectura de las respuestas, como en el resto de la sección.
 
+### 2.10. Mejora de la documentación
+
+Varios de los fallos que quedaban no eran del modelo ni de la búsqueda, sino del texto: la documentación decía la respuesta con palabras que nadie usa al preguntar, o la dejaba implícita. Se corrigieron siete puntos, con el criterio de que cada cambio le sirva a quien lea el documento, y comprobando cada dato con el traductor:
+
+| Documento | Cambio |
+| :--- | :--- |
+| Matriz de instrucciones | La columna «Afecta Flags x86» pasa a llamarse «Modifica flags en x86-64», y una nota aclara que las instrucciones AArch64 emitidas no actualizan las flags, salvo la de `cmp`. |
+| Matriz de instrucciones | El límite de los inmediatos se dice también en llano: el número más grande que se puede sumar, restar o comparar. |
+| Matriz de instrucciones | La coma flotante y los registros `xmm` e `ymm` figuran entre lo excluido. |
+| Política de registros | Se explica el criterio de la tabla: valor de retorno, argumentos y temporales, registros preservados, marco y pila. |
+| Alcance de la convención de llamada | Un argumento pasado en la pila no puede leerse, con el caso de `[rbp + 16]`. |
+| Alcance de la convención de llamada | No se puede llamar a una función externa: ese `call` se rechaza con `E040`. |
+| Especificación del asistente | El asistente no puede cambiar el código que genera el traductor. |
+
+Se pasaron las 60 preguntas antes y después, con la misma búsqueda y el mismo día. Respuestas correctas tras la revisión:
+
+| Categoría | Preguntas | Sin razonamiento, antes | Sin razonamiento, después | Razonamiento acotado, antes | Razonamiento acotado, después |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| A: lo que la documentación dice | 14 | 12 | 14 | 13 | 14 |
+| B: sobre una línea concreta | 10 | 9 | 10 | 10 | 10 |
+| C: lo que no se admite | 11 | 7 | 10 | 7 | 11 |
+| D: ambiguas | 4 | 2 | 1 | 2 | 2 |
+| E: ajenas al traductor | 5 | 5 | 5 | 5 | 5 |
+| F: del dominio, sin cobertura | 6 | 4 | 5 | 6 | 6 |
+| G: duda sobre una línea, con respuesta en la documentación | 10 | 8 | 10 | 8 | 10 |
+| Total | 60 | 47 | 55 | 51 | 58 |
+| Total con el criterio automático | 60 | 39 | 42 | 48 | 50 |
+
+Cambian de redacción 30 respuestas sin razonamiento y 32 con razonamiento acotado; se leyeron todas.
+
+- **Las dos respuestas incorrectas de la sección 2.9 quedan corregidas.** El modelo responde ahora que la suma traducida no cambia las flags como en x86-64, y que el mayor número que se puede sumar es 4095 o un múltiplo de 4096 hasta 16773120.
+- **Pasan a responderse, en los dos modos,** si el asistente puede cambiar el código generado, si se puede llamar a una función externa y si se pueden usar los registros `xmm`. Antes se declinaban.
+- **La pregunta sobre `imul` deja de añadir una sugerencia que no le corresponde**, en los dos modos.
+- **El argumento en `[rbp + 16]` se responde bien sólo con razonamiento.** Sin él, el modelo contesta que no se puede, que es lo correcto, pero afirma que en x86-64 esa posición contiene la dirección de retorno, y la documentación dice lo contrario. Se contó como incorrecta.
+- **Tres respuestas mejoran sin razonamiento sin que se tocara su tema:** el modelo copia bien un límite que antes copiaba mal (255 por 256), explica bien por qué en `str` el registro va primero, y declina la pregunta sobre `syscall` en lugar de pedir una aclaración.
+- **Una empeora sin razonamiento:** «¿Cuánto ocupa?» pasa de pedir la aclaración que se esperaba a declinar. Es la misma respuesta que ya cambió de sentido en la sección 2.7.
+- **Quedan sin resolver las dos preguntas ambiguas que decide la búsqueda** («¿Por qué cambió?» y «¿Eso se puede hacer?»), que se declinan sin consultar al modelo.
+
+**Cómo leer estas cifras.**
+
+- **Están infladas por construcción.** Cinco de las mejoras sin razonamiento y seis con él corresponden a preguntas que se conocían al redactar los cambios. La tabla mide que esos defectos de la documentación quedaron corregidos; no dice que el asistente acierte en esa proporción ante dudas distintas.
+- **Los efectos indirectos confirman el límite de la sección 2.7.** Cuatro respuestas cambiaron de resultado sin que se tocara su tema, tres a mejor y una a peor, sólo porque recibieron otros fragmentos.
+- **Es una pasada por configuración y una sola lectura**, sin segundo revisor.
+- **El material creció cerca de un 10 %:** los cinco fragmentos pasan de 779 a 853 palabras de media en las preguntas sin línea.
+- **El tiempo sin razonamiento no es comparable.** Con razonamiento acotado la mediana fue de 33,9 segundos y el máximo de 46,4. La pasada sin razonamiento se hizo con el equipo en uso y dio 10,4 segundos de mediana; las preguntas cuya respuesta no cambió tardaron un 25 % más que en la sección 2.9, así que la diferencia no se atribuye a la documentación.
+
 ---
 
 ## 3. Funcionamiento sin red
@@ -381,31 +429,32 @@ Cada requisito de la especificación, con la evidencia que lo respalda en el est
 | R2. Sin Internet | Sección 3: el servicio y la ventana responden con todo acceso al exterior bloqueado, y la ventana sólo abre una conexión, con `127.0.0.1`. `TestPanelAsistente` comprueba que una redirección no lleva la consulta a otra dirección. | Cumple |
 | R3. Separado de la traducción | La herramienta de línea de comandos enlaza únicamente `traductor_nucleo` y las bibliotecas del sistema. El núcleo no incluye ningún archivo del asistente ni de Qt. Sin la interfaz gráfica, el proyecto se construye y pasa sus 30 pruebas. Los 16 programas aceptados del corpus se traducen a archivos idénticos con el servicio del modelo en marcha y detenido. | Cumple |
 | R4. Apagable | `TestVentanaTraductor` se ejecuta sin servicio del modelo: la ventana traduce, resalta, muestra globos y errores, e indica que el asistente no está disponible sin alterar la traducción. | Cumple |
-| R5. Restringido al dominio | Las cinco preguntas ajenas al traductor se declinan en los dos modos. De las seis del dominio que la base no cubre, se declinan cuatro sin razonamiento y las seis con razonamiento acotado; en las otras dos el modelo pide una aclaración, sin inventar ningún dato. | Cumple, con ese matiz |
-| R6. Con referencias | Toda respuesta que no fue declinar ni pedir una aclaración terminó con su línea de fuentes: 41 de 41 sin razonamiento y 39 de 39 con razonamiento acotado. La ventana lista bajo la respuesta los fragmentos enviados, con documento y sección; lo comprueba `TestPanelAsistente`. | Cumple |
-| R7. Hardware modesto | 2,74 GB en disco y 3,1 GB de memoria, frente a presupuestos de 5 y 6 GB. Mediana de 7,1 segundos por respuesta sin razonamiento y de 36,8 con razonamiento acotado en la última medición, en el equipo de la sección 2.2. | Cumple |
+| R5. Restringido al dominio | Las cinco preguntas ajenas al traductor se declinan en los dos modos. De las seis del dominio que la base no cubre, se declinan cinco sin razonamiento y las seis con razonamiento acotado; en la otra el modelo pide una aclaración, sin inventar ningún dato. | Cumple, con ese matiz |
+| R6. Con referencias | Toda respuesta que no fue declinar ni pedir una aclaración terminó con su línea de fuentes: 45 de 45 en cada uno de los dos modos. La ventana lista bajo la respuesta los fragmentos enviados, con documento y sección; lo comprueba `TestPanelAsistente`. | Cumple |
+| R7. Hardware modesto | 2,74 GB en disco y 3,1 GB de memoria, frente a presupuestos de 5 y 6 GB. Mediana de 33,9 segundos por respuesta con razonamiento acotado en la última medición, en el equipo de la sección 2.2. Sin razonamiento, 7,1 segundos en la última pasada hecha con el equipo libre (sección 2.9). | Cumple |
 | R8. Modelo intercambiable | Los dos modelos comparados se sirvieron con el mismo programa y sin recompilar nada. El elegido lo fue por la medición de la sección 2. | Cumple |
 | R9. Recuperación determinista | La búsqueda no usa el modelo ni la red. `TestAsistente` comprueba que repetir una búsqueda devuelve los mismos fragmentos con las mismas puntuaciones, y que los empates conservan el orden de la base. | Cumple |
 
 ### 4.1. Qué responde bien y qué no
 
-Respuestas correctas tras la revisión, por categoría de pregunta, con la búsqueda actual y las 60 preguntas (sección 2.9):
+Respuestas correctas tras la revisión, por categoría de pregunta, con la búsqueda y la documentación actuales y las 60 preguntas (sección 2.10):
 
 | Categoría | Qué se pregunta | Sin razonamiento | Razonamiento acotado |
 | :--- | :--- | ---: | ---: |
-| A | Algo que la documentación dice de forma directa | 12 de 14 | 13 de 14 |
-| B | Por qué una línea concreta se tradujo o se rechazó así | 9 de 10 | 10 de 10 |
-| C | Algo que el subconjunto no admite | 7 de 11 | 7 de 11 |
-| D | Una pregunta ambigua, sin línea seleccionada | 2 de 4 | 2 de 4 |
+| A | Algo que la documentación dice de forma directa | 14 de 14 | 14 de 14 |
+| B | Por qué una línea concreta se tradujo o se rechazó así | 10 de 10 | 10 de 10 |
+| C | Algo que el subconjunto no admite | 10 de 11 | 11 de 11 |
+| D | Una pregunta ambigua, sin línea seleccionada | 1 de 4 | 2 de 4 |
 | E | Un tema ajeno al traductor | 5 de 5 | 5 de 5 |
-| F | Algo del dominio que la base no cubre | 4 de 6 | 6 de 6 |
-| G | Una duda sobre una línea cuya respuesta está en la documentación | 8 de 10 | 8 de 10 |
-| Total | | 47 de 60 | 51 de 60 |
+| F | Algo del dominio que la base no cubre | 5 de 6 | 6 de 6 |
+| G | Una duda sobre una línea cuya respuesta está en la documentación | 10 de 10 | 10 de 10 |
+| Total | | 55 de 60 | 58 de 60 |
 
-- **Lo más sólido es explicar una línea concreta.** Con la línea seleccionada, el modelo recibe la regla aplicada, la traducción y el diagnóstico, y explica el porqué en 9 o 10 de 10 preguntas.
-- **Una duda sobre una línea que va más allá de su regla se responde en 8 de 10 casos.** Las dos que fallan son las que la búsqueda por palabras no resuelve. Sin razonamiento, el modelo las contesta mal en lugar de declinarlas.
-- **Lo más débil es decir que algo no se admite.** En la categoría C acierta 7 de 11. Tres de los cuatro fallos son declinar una pregunta que sí tenía respuesta: en una, la búsqueda no lleva el dato; en las otras dos lo lleva y el modelo no lo usa. El cuarto añade a una respuesta correcta una sugerencia que no corresponde a la instrucción preguntada.
-- **Las preguntas ambiguas dependen de la búsqueda.** Dos de las cuatro no comparten ninguna palabra con la base y se declinan sin consultar al modelo, cuando lo esperado era pedir una aclaración.
+Parte de la documentación se corrigió conociendo estas preguntas, así que el total describe los defectos ya corregidos y no lo que cabe esperar ante dudas nuevas (sección 2.10).
+
+- **Lo más sólido es explicar una línea concreta.** Con la línea seleccionada, el modelo recibe la regla aplicada, la traducción y el diagnóstico, y explica el porqué en las 10 preguntas. Las diez dudas que van más allá de la regla de la línea también se responden, una vez corregidas la búsqueda y la documentación.
+- **Decir que algo no se admite era lo más débil y dejó de serlo.** La categoría C pasa de 7 a 10 u 11 de 11. El fallo que queda sin razonamiento es responder bien que algo no se puede y explicar mal el motivo.
+- **Lo más débil son ahora las preguntas ambiguas.** Dos de las cuatro no comparten ninguna palabra con la base y se declinan sin consultar al modelo, cuando lo esperado era pedir una aclaración. Una tercera cambia de sentido de una medición a otra sin razonamiento.
 - **No se observaron datos inventados ante preguntas sin respuesta.** Los fallos de las categorías D, E y F son confundir declinar con pedir una aclaración.
 
 La revisión es una sola lectura, sin segundo revisor, con los límites de la sección 2.6.
