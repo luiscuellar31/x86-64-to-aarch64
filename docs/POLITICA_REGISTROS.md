@@ -33,6 +33,15 @@ Para garantizar que un programa traducido mantenga la semántica sin colisiones 
 | `rbp` | `x29` | Frame Pointer (FP en AArch64) |
 | `rsp` | `sp`  | Stack Pointer (SP en AArch64) |
 
+Cada registro se asigna a uno de AArch64 que cumple el mismo papel en la convención de llamada, para que el código traducido lo trate igual:
+
+- **`rax` va a `x0`** porque en las dos arquitecturas es el registro donde una función deja su valor de retorno.
+- **Los registros de argumentos y los temporales** (`rdi`, `rsi`, `rdx`, `rcx`, `r8` a `r11`) ocupan de `x1` a `x8`. En las dos arquitecturas son registros que una llamada puede modificar.
+- **Los registros que x86-64 preserva entre llamadas** (`rbx`, `r12` a `r15`) van de `x19` a `x23`, que AArch64 también preserva (*callee-saved*). Por eso `rbx` no ocupa `x1`: perdería esa garantía.
+- **`rbp` y `rsp`** van a `x29` y `sp`, que son el puntero de marco y el puntero de pila de AArch64.
+
+El orden de los argumentos no coincide con el de la convención pública de AArch64, donde el primero va en `x0`. Es una convención interna del código traducido; sus límites están en [ALCANCE_ABI.md](ALCANCE_ABI.md).
+
 ---
 
 ## 3. Registros Reservados en AArch64

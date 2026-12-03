@@ -17,7 +17,7 @@ El traductor opera **únicamente con registros y operaciones enteras de 64 bits*
 
 ## 2. Formas de instrucciones reconocidas y traducción implementada
 
-| Instrucción x86-64 | Forma | Estado | Afecta Flags x86 | Equivalente AArch64 | Notas y Explicación Didáctica |
+| Instrucción x86-64 | Forma | Estado | Modifica flags en x86-64 | Equivalente AArch64 | Notas y Explicación Didáctica |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `mov` | `reg, reg` | Soportado | No | `mov xD, xS` | Copia directa de registro a registro de 64 bits. |
 | `mov` | `reg, imm` | Soportado | No | `mov xD, #imm` | Carga de constante inmediata en registro; destino distinto de `rsp`. |
@@ -47,6 +47,8 @@ El traductor opera **únicamente con registros y operaciones enteras de 64 bits*
 | `pop` | `reg` | Soportado | No | `ldr xReg, [sp], #16` | Registro distinto de `rsp`; carga con post-indexado restaurando el puntero de pila. |
 | `ret` | *(sin operandos)* | Soportado | No | `ret` | Retorno de subrutina (en AArch64 salta a la dirección en `x30`/`lr`). |
 
+La columna «Modifica flags en x86-64» describe sólo la instrucción de origen. En la traducción no ocurre lo mismo: las instrucciones AArch64 emitidas para `add`, `sub`, `and`, `or` y `xor` no actualizan las flags (`NZCV`), y la única que las actualiza es la de `cmp`. Una suma traducida deja las flags como estaban, a diferencia de la suma de x86-64. Por eso un salto condicional debe depender de un `cmp`; el control que lo comprueba está en [POLITICA_FLAGS.md](POLITICA_FLAGS.md).
+
 ---
 
 ## 3. Instrucciones fuera del subconjunto soportado
@@ -56,6 +58,7 @@ Las siguientes instrucciones no tienen reglas de traducción implementadas y se 
 - Operaciones de desplazamiento y rotación (`shl`, `shr`, `sar`).
 - Comparaciones y saltos sin signo (`ja`, `jb`, `jae`, `jbe`).
 - Desplazamiento condicional (`cmovcc`).
+- Coma flotante y operaciones vectoriales (x87, SSE, AVX), junto con sus registros `xmm` y `ymm`: el subconjunto sólo traduce operaciones enteras sobre registros generales.
 
 ---
 
@@ -73,3 +76,5 @@ Una instrucción AArch64 ocupa 32 bits, así que sólo admite ciertos inmediatos
 Los cuatro límites se contrastaron una vez con el ensamblador integrado de Clang para `aarch64-unknown-linux-gnu`: el validador y el ensamblador coincidieron en los 131 722 casos probados, entre ellos todos los inmediatos lógicos de 64 bits. Ese contraste fue puntual y no forma parte de la suite automatizada; las pruebas de `tests/test_codificacion.cpp` fijan los valores de cada borde.
 
 El control sólo rechaza. No expande un valor grande en varias instrucciones.
+
+En la práctica, el número más grande que se puede sumar, restar o comparar directamente es 4095, o un múltiplo de 4096 hasta 16773120. Para operar con un valor mayor, se carga antes en un registro con `mov` y se usa la forma de registro con registro, siempre que `mov` pueda codificarlo.

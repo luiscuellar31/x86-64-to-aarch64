@@ -11,7 +11,7 @@ El asistente responde, en español, preguntas sobre el traductor y sobre una tra
 - la documentación del proyecto, y
 - los datos que el traductor ya produjo para la línea consultada: instrucción de origen, instrucciones emitidas, regla aplicada y diagnósticos.
 
-Es un apoyo a la lectura. **No traduce, no corrige programas y no interviene en la salida AArch64**, que sigue saliendo únicamente de las reglas deterministas del núcleo. Las explicaciones básicas de la interfaz gráfica tampoco dependen de él: los globos, la correspondencia entre líneas y los errores con sugerencia funcionan con el asistente apagado.
+Es un apoyo a la lectura. **No traduce, no corrige programas y no interviene en la salida AArch64**: no puede cambiar el código que genera el traductor, que sigue saliendo únicamente de las reglas deterministas del núcleo. Las explicaciones básicas de la interfaz gráfica tampoco dependen de él: los globos, la correspondencia entre líneas y los errores con sugerencia funcionan con el asistente apagado.
 
 ---
 

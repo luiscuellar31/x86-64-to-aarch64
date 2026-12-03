@@ -60,7 +60,7 @@ Donde `rbp` mapea al registro de marco (*frame pointer*) `x29` y `rsp` al punter
 
 ## 3. Llamadas internas con preservación del enlace de retorno
 
-El traductor soporta llamadas directas a etiquetas definidas en el mismo programa. Cada `call etiqueta` genera esta secuencia:
+El traductor soporta llamadas directas a etiquetas definidas en el mismo programa. No se puede llamar a una función externa, por ejemplo de la biblioteca de C: un `call` a una etiqueta que no está en el programa se rechaza con `E040`. Cada `call etiqueta` genera esta secuencia:
 
 ```asm
 str x30, [sp, #-16]!
@@ -138,6 +138,7 @@ Consecuencias prácticas:
 - Las variables locales deben reservarse. AArch64 no garantiza la zona bajo la cima que x86-64 System V permite usar sin reservar.
 - En un marco, la reserva va justo después de `mov rbp, rsp`. Un `push` entre ambas desplazaría las locales 8 bytes más en AArch64.
 - Una subrutina no puede usar el marco de quien la llama.
+- Un argumento pasado en la pila no puede leerse. En x86-64, con el prólogo canónico, el primero estaría en `[rbp + 16]`; traducido, esa posición contiene otra cosa, porque `push` y `call` ocupan 16 bytes en lugar de 8. Los argumentos deben pasarse en registros.
 
 ### 4.4. Ejemplo
 
