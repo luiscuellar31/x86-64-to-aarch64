@@ -356,8 +356,8 @@ void probarEmpatesDeLaBusqueda() {
 // De las preguntas que citan una seccion, cuantas debe resolver la busqueda como minimo.
 // Son los valores medidos con los fragmentos que el asistente envia al modelo: si un cambio en
 // la busqueda o en los documentos los baja, hay que revisarlo.
-static const int kMinimoConLaSeccionCitada = 26;
-static const int kMinimoConLosDatosEsperados = 32;
+static const int kMinimoConLaSeccionCitada = 29;
+static const int kMinimoConLosDatosEsperados = 35;
 
 void probarBusquedaConLasPreguntasDeEvaluacion() {
     std::cout << "[Test] Probando la busqueda con las preguntas de evaluacion...\n";
