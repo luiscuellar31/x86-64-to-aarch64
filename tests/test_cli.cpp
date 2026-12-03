@@ -158,7 +158,7 @@ static void probarEjecucionVersion() {
     std::stringstream flujoSalida, flujoError;
     int codigo = AnalizadorCLI::ejecutar(opciones, flujoSalida, flujoError);
     assert(codigo == 0);
-    assert(flujoSalida.str().find("version 0.3.6") != std::string::npos);
+    assert(flujoSalida.str().find("version 1.0.0") != std::string::npos);
 }
 
 static void probarEjecucionDemostracion() {

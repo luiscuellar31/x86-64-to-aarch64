@@ -8,7 +8,7 @@ if(POLICY CMP0156)
 endif()
 
 # Nombre del proyecto, lenguaje y version. Es la unica definicion: --version la recibe desde aqui.
-project(x86_64_to_aarch64 LANGUAGES CXX VERSION 0.3.6)
+project(x86_64_to_aarch64 LANGUAGES CXX VERSION 1.0.0)
 
 # Estandar de C++17 requerido
 set(CMAKE_CXX_STANDARD 17)
